@@ -476,7 +476,7 @@ dialog .top h2 { padding-top: 7px; }
   .whois { flex-wrap: nowrap; justify-content: flex-start; gap: 14px; padding: 2px 4px; } .whois .face { width: 84px; height: 80px; } .whois .face canvas { width: 76px !important; height: 76px !important; }
 }
 @media (min-width: 760px) and (max-height: 520px) { .skillpage .line { grid-column: 2; grid-row: 4; justify-self: center; margin: 0; } .waybox { grid-row: 1 / 4; } }
-/* the hero: a round button at the bottom left, skills in a ring around it */
+/* the hero: a round button at the bottom left, skills in an arc on its right side */
 .cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .herobtn { --xp: 0; position: relative; display: block; width: 100%; height: 100%; padding: 6px; border-radius: 50%; border: 3px solid var(--line); background: conic-gradient(#7b5bd0 calc(var(--xp) * 1%), #fff 0); box-shadow: 0 4px 0 rgb(74 43 41 / .35); touch-action: none; -webkit-touch-callout: none; }
 .herobtn .face { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; border: 2.5px solid var(--line); background: repeating-conic-gradient(from 7.5deg at 50% 60%, rgb(255 255 255 / .4) 0 15deg, transparent 0 30deg), var(--butter); }
@@ -490,23 +490,21 @@ dialog .top h2 { padding-top: 7px; }
 .ab.off { background: #fff; } .ab.off > :first-child { opacity: .7; } .ab.cool > :first-child { opacity: .15; } .ab.ready { animation: ready 1.4s infinite; }
 .ab .at { display: none; } .ab.locked { background: var(--mute); } .ab.locked > :first-child { opacity: .35; } .ab.locked .at { position: absolute; right: -4px; top: -5px; min-width: 21px; height: 21px; display: grid; place-items: center; background: #fff; border: 2px solid var(--line); border-radius: 99px; font: 800 13px/1 var(--title); }
 .herobtn.open { box-shadow: 0 0 0 4px var(--butter), 0 4px 0 4px rgb(74 43 41 / .35); }
-.heropod { --face: 60px; --big: 44px; --orb: 36px; --r: 52px; --cx: 47px; --cy: 68px; position: relative; z-index: 3; width: 117px; height: 133px; grid-row: wave-start / tray-end; grid-column: 1; justify-self: start; align-self: end; margin: 0 0 1px 5px; }
+.heropod { --face: 60px; --big: 44px; --orb: 36px; --r: 60px; --cx: 32px; --cy: 81px; position: relative; z-index: 3; width: 115px; height: 159px; grid-row: wave-start / tray-end; grid-column: 1; justify-self: start; align-self: end; margin: 0 0 1px 5px; }
 .heropod .herobtn { position: absolute; left: calc(var(--cx) - var(--face) / 2); top: calc(var(--cy) - var(--face) / 2); width: var(--face); height: var(--face); padding: 4px; }
 .ab { --cd: 0; --s: var(--orb); position: absolute; width: var(--s); height: var(--s); left: calc(var(--cx) + var(--x) * var(--r) - var(--s) / 2); top: calc(var(--cy) - var(--y) * var(--r) - var(--s) / 2); display: grid; place-items: center; padding: 0; border-radius: 50%; border: 2.5px solid var(--line); background: var(--butter); box-shadow: 0 3px 0 rgb(74 43 41 / .35); }
 .ab:not(.perk) { --s: var(--big); } .ab.perk::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; } .ab.ready { animation: ready 1.4s infinite; }
-.ab:nth-child(1) { --x: -.469; --y: .883; } .ab:nth-child(2) { --x: .326; --y: .946; } .ab:nth-child(3) { --x: .914; --y: .407; } .ab:nth-child(4) { --x: .921; --y: -.391; } .ab:nth-child(5) { --x: .423; --y: -.906; }
-.heropod .herobtn > b { left: 20%; } .heropod .herobtn.in > b { left: 34%; }
+.ab:nth-child(1) { --x: .174; --y: .985; } .ab:nth-child(2) { --x: .766; --y: .643; } .ab:nth-child(3) { --x: 1; --y: 0; } .ab:nth-child(4) { --x: .766; --y: -.643; } .ab:nth-child(5) { --x: .174; --y: -.985; }
 .tools { position: absolute; left: 0; bottom: calc(100% + 8px); display: flex; gap: 6px; } .tools[hidden] { display: none; }
 .tools .mini { border: 2.5px solid var(--line); background: #fff; border-radius: 99px; padding: 0 13px; white-space: nowrap; }
-@media (orientation: portrait) { .picking .heropod { visibility: hidden; } .waverow, .shelf { margin-left: 125px; } }
+@media (orientation: portrait) { .picking .heropod { visibility: hidden; } .waverow, .shelf { margin-left: 123px; } }
 @media (max-width: 519px) and (orientation: portrait) { .waverow { gap: 6px; } .waverow .go { min-width: 94px; font-size: 15px; padding-left: 6px; padding-right: 6px; } .shelf { padding: 4px; } .cards { gap: 3px; } .card .nm { font-size: 12px; letter-spacing: -.4px; } .hint { font-size: 13px; line-height: 1.2; padding-left: 9px; } .hint button { width: 34px; } }
-/* a full ring where there is room */
+/* bigger where there is room */
 @media (min-width: 520px) and (min-height: 760px) and (orientation: portrait), (orientation: landscape) and (min-width: 860px) and (min-height: 560px) {
-  .heropod { --face: 84px; --big: 58px; --orb: 48px; --r: 73px; --cx: 98px; --cy: 97px; width: 196px; height: 180px; }
-  .ab:nth-child(1) { --x: -.951; --y: .309; } .ab:nth-child(2) { --x: 0; --y: 1; } .ab:nth-child(3) { --x: .951; --y: .309; } .ab:nth-child(4) { --x: .588; --y: -.809; } .ab:nth-child(5) { --x: -.588; --y: -.809; }
-  .heropod .herobtn { padding: 6px; } .heropod .herobtn > b, .heropod .herobtn.in > b { left: 50%; }
+  .heropod { --face: 84px; --big: 56px; --orb: 46px; --r: 78px; --cx: 44px; --cy: 105px; width: 152px; height: 206px; }
+  .heropod .herobtn { padding: 6px; }
 }
-@media (min-width: 520px) and (min-height: 760px) and (orientation: portrait) { .heropod { margin: 0 0 8px 10px; } .waverow, .shelf { margin-left: 218px; } .card canvas { width: 54px !important; height: 54px !important; } }
+@media (min-width: 520px) and (min-height: 760px) and (orientation: portrait) { .heropod { margin: 0 0 0 8px; } .waverow, .shelf { margin-left: 172px; } .card canvas { width: 54px !important; height: 54px !important; } }
 /* sideways: under the side panel, or beside the board when there is room */
 @media (orientation: landscape) and (min-width: 600px) { .shelf { height: 98px; } .heropod { grid-area: 5 / 2; margin: 0; } .tools { left: calc(100% + 10px); bottom: 6px; } }
 @media (orientation: landscape) and (min-width: 860px) and (min-height: 560px) {
@@ -520,11 +518,16 @@ dialog .top h2 { padding-top: 7px; }
   .tools { left: 6px; bottom: calc(100% + 10px); flex-direction: column; align-items: flex-start; }
 }
 @media (min-aspect-ratio: 8/5) and (min-width: 1200px) and (min-height: 560px) {
-  .play { --left: 236px; } .where { display: block; } .heropod { --face: 98px; --big: 64px; --orb: 54px; --r: 84px; --cx: 112px; --cy: 111px; width: 224px; height: 206px; left: 12px; bottom: 20px; } .tools { flex-direction: row; left: 30px; }
+  .play { --left: 190px; } .where { display: block; } .heropod { --face: 98px; --big: 64px; --orb: 54px; --r: 90px; --cx: 51px; --cy: 121px; width: 174px; height: 238px; left: 16px; bottom: 20px; } .tools { flex-direction: row; left: 4px; }
 }
 .teach { display: flex; justify-content: center; margin: 12px 0 2px; } .teach[hidden] { display: none; }
 @media (max-width: 519px) and (orientation: portrait) {
   .card .nm { font-size: 11.5px; letter-spacing: -.55px; } .card .cost svg { display: none; } .card .cost { min-width: 84%; }
   .waverow.many .next .lbl:not(:only-child) { display: none; } .waverow.many .next { padding: 0 2px; gap: 0; } .waverow.many .next div { flex: 1 1 0; min-width: 0; } .waverow.many .next div canvas { width: 21px !important; height: 21px !important; } .waverow.many .next .n { padding: 0 2px 1px; font-size: 12px; } .waverow.many .go { min-width: 82px; font-size: 13px; }
-  .tools { bottom: calc(100% + 36px); } .heropod .herobtn.in > b { left: 30%; font-size: 13px; padding: 0 7px 2px; }
+  .tools { bottom: calc(100% + 36px); } .heropod .herobtn.in > b { font-size: 13px; padding: 0 7px 2px; }
+}
+/* small sideways phones: the pets share the row with the hero */
+@media (orientation: landscape) and (min-width: 600px) and (max-width: 859px) and (max-aspect-ratio: 2/1), (orientation: landscape) and (min-width: 600px) and (max-width: 799px) {
+  .heropod { grid-area: 4 / 2 / 6 / 3; } .shelf { margin-left: 122px; height: 104px; } .picking .heropod { visibility: hidden; } .tools { left: calc(100% + 10px); bottom: 12px; }
+  .card .nm { font-size: 11.5px; letter-spacing: -.55px; } .card .cost svg { display: none; }
 }

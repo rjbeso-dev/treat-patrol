@@ -105,5 +105,5 @@ Screens (home, map, pets, game), dialogs, HUD, tray, loop, save and sync. App ow
 ## Music, Skills screen and hero button
 - `js/audio.js`: `TP.music(tune, key)` picks `home`, `play` or `boss`; `TP.setMusic(on)`. Tunes are notes in `TUNES`, played live, no audio files. `MUSIC` is the volume and stays below the pop and bark effects. `TP.setMuted` silences both. Saves hold `music` (missing means on).
 - Skills screen: `.squad` shows all 20 pets, one tap picks one; a locked pet opens its card.
-- In a level the hero is `.herobtn` inside `.heropod` at the bottom left: drag it to place the hero. The five skills are always visible in a ring around it (`.orbs`; `.ab` and `.ab.two` are the powers, `.perk` the rest). Tapping the hero shows `.tools` (target and Move).
+- In a level the hero is `.herobtn` inside `.heropod` at the bottom left: drag it to place the hero. The five skills are always visible in an arc on its right side (`.orbs`; `.ab` and `.ab.two` are the powers, `.perk` the rest). Tapping the hero shows `.tools` (target and Move).
 - Skills are learned only outside a level. `g.own` is a copy of the skill tree taken when the level starts, saved as `run.own`; runs saved before that use the tree at the time they are resumed.
