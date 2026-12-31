@@ -493,15 +493,15 @@ dialog .top h2 { padding-top: 7px; }
 .ab:not(.perk) { --s: var(--big); } .ab.perk::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; } .ab.ready { animation: ready 1.4s infinite; }
 .tools .mini { border: 2.5px solid var(--line); background: #fff; border-radius: 99px; padding: 0 13px; white-space: nowrap; }
 .teach { display: flex; justify-content: center; margin: 12px 0 2px; } .teach[hidden] { display: none; }
-.heropod { --face: 64px; --big: 42px; --orb: 34px; --r: 85px; --cx: 36px; --cy: 38px; --edge: 4px; --w: calc(var(--cx) + var(--r) + var(--orb) / 2 + var(--edge)); --h: calc(var(--cy) + var(--r) + var(--big) / 2 + var(--edge));
+.heropod { --face: 80px; --big: 42px; --orb: 34px; --r: 65px; --cx: 50px; --cy: 50px; --edge: 4px; --w: calc(var(--cx) + var(--r) + var(--orb) / 2 + var(--edge)); --h: calc(var(--cy) + var(--r) + var(--big) / 2 + var(--edge));
   position: absolute; left: 0; bottom: 0; z-index: 3; width: calc(var(--w) + var(--sl)); height: calc(var(--h) + var(--sb)); }
 .heropod::before { content: ""; position: absolute; inset: 0; border: solid var(--line); border-width: 3px 3px 0 0; border-top-right-radius: calc(var(--w) - var(--cx)) calc(var(--h) - var(--cy)); box-shadow: inset -5px 5px 0 var(--wood-l), 0 0 0 3px rgb(255 255 255 / .35); background: repeating-linear-gradient(var(--wood) 0 24px, #b97d49 24px 26px); }
 .heropod .herobtn { position: absolute; left: calc(var(--cx) + var(--sl) - var(--face) / 2); bottom: calc(var(--cy) + var(--sb) - var(--face) / 2); width: var(--face); height: var(--face); padding: 4px; }
 .heropod .herobtn > b { bottom: -4px; }
 .ab { --cd: 0; --s: var(--orb); position: absolute; width: var(--s); height: var(--s); left: calc(var(--cx) + var(--sl) + var(--x) * var(--r) - var(--s) / 2); bottom: calc(var(--cy) + var(--sb) + var(--y) * var(--r) - var(--s) / 2); display: grid; place-items: center; padding: 0; border-radius: 50%; border: 2.5px solid var(--line); background: var(--butter); box-shadow: 0 3px 0 rgb(74 43 41 / .35); }
-.ab:nth-child(1) { --x: -.139; --y: .99; } .ab:nth-child(2) { --x: .317; --y: .948; } .ab:nth-child(3) { --x: .707; --y: .707; } .ab:nth-child(4) { --x: .948; --y: .317; } .ab:nth-child(5) { --x: .99; --y: -.139; }
+.ab:nth-child(1) { --x: -.416; --y: .909; } .ab:nth-child(2) { --x: .177; --y: .984; } .ab:nth-child(3) { --x: .707; --y: .707; } .ab:nth-child(4) { --x: .984; --y: .177; } .ab:nth-child(5) { --x: .909; --y: -.416; }
 .tools { position: absolute; left: calc(8px + var(--sl)); bottom: calc(100% + 12px); display: flex; gap: 6px; } .tools[hidden] { display: none; }
-@media (orientation: portrait) { .picking .heropod { visibility: hidden; } .waverow, .shelf { margin-left: 146px; } .tools { bottom: calc(100% + 26px); } }
+@media (orientation: portrait) { .picking .heropod { visibility: hidden; } .waverow, .shelf { margin-left: 141px; } .tools { bottom: calc(100% + 38px); } }
 @media (max-width: 519px) and (orientation: portrait) {
   .waverow { gap: 6px; } .waverow .go { min-width: 94px; font-size: 15px; padding-left: 6px; padding-right: 6px; } .shelf { padding: 4px; } .cards { gap: 3px; } .hint { font-size: 12.5px; line-height: 1.2; padding-left: 9px; } .hint button { width: 32px; }
   .card .nm { font-size: 11px; letter-spacing: -.55px; } .card .cost svg { display: none; } .card .cost { min-width: 84%; }
@@ -510,9 +510,9 @@ dialog .top h2 { padding-top: 7px; }
 @media (max-width: 389px) and (orientation: portrait) { .card .nm { font-size: 10.5px; } }
 /* bigger where there is room */
 @media (min-width: 520px) and (min-height: 760px) and (orientation: portrait), (orientation: landscape) and (min-width: 860px) and (min-height: 560px) {
-  .heropod { --face: 102px; --big: 56px; --orb: 48px; --r: 118px; --cx: 60px; --cy: 60px; --edge: 8px; } .heropod .herobtn { padding: 6px; } .heropod .herobtn > b { bottom: -6px; }
+  .heropod { --face: 116px; --big: 56px; --orb: 48px; --r: 91px; --cx: 69px; --cy: 69px; --edge: 8px; } .heropod .herobtn { padding: 6px; } .heropod .herobtn > b { bottom: -6px; }
 }
-@media (min-width: 520px) and (min-height: 760px) and (orientation: portrait) { .waverow, .shelf { margin-left: max(8px, calc(220px - max(0px, (100cqw - 620px) / 2))); } .card canvas { width: 54px !important; height: 54px !important; } }
+@media (min-width: 520px) and (min-height: 760px) and (orientation: portrait) { .waverow, .shelf { margin-left: max(8px, calc(208px - max(0px, (100cqw - 620px) / 2))); } .card canvas { width: 54px !important; height: 54px !important; } }
 /* sideways with little room: the board fills the left, so the panel takes the bottom right corner instead */
 @media (orientation: landscape) and (min-width: 600px) {
   .play { row-gap: 6px; } .shelf { margin-left: 0; height: 98px; } .heropod { left: auto; right: 0; width: calc(var(--w) + var(--sr)); }
@@ -527,11 +527,11 @@ dialog .top h2 { padding-top: 7px; }
 @media (orientation: landscape) and (max-height: 760px) { .picking .heropod { visibility: hidden; } }
 /* wide screens: room beside the board, so the bottom left corner it is */
 @media (min-aspect-ratio: 2/1) and (min-width: 800px), (min-aspect-ratio: 8/5) and (min-width: 1200px) and (min-height: 560px) {
-  .play { --left: 146px; padding-left: calc(var(--left) + var(--sl)); grid-template-columns: min(calc((100cqh - 2 * var(--pad)) * 9 / 11), calc(100cqw - var(--side) - var(--left) - 46px)) var(--side); }
+  .play { --left: 142px; padding-left: calc(var(--left) + var(--sl)); grid-template-columns: min(calc((100cqh - 2 * var(--pad)) * 9 / 11), calc(100cqw - var(--side) - var(--left) - 46px)) var(--side); }
   .heropod { right: auto; left: 0; width: calc(var(--w) + var(--sl)); } .picking .heropod { visibility: visible; }
   .heropod::before { border-width: 3px 3px 0 0; border-top-left-radius: 0; border-top-right-radius: calc(var(--w) - var(--cx)) calc(var(--h) - var(--cy)); box-shadow: inset -5px 5px 0 var(--wood-l), 0 0 0 3px rgb(255 255 255 / .35); }
   .heropod .herobtn { right: auto; left: calc(var(--cx) + var(--sl) - var(--face) / 2); } .ab { right: auto; left: calc(var(--cx) + var(--sl) + var(--x) * var(--r) - var(--s) / 2); } .tools { right: auto; left: calc(8px + var(--sl)); bottom: calc(100% + 12px); }
 }
 @media (min-aspect-ratio: 8/5) and (min-width: 1200px) and (min-height: 560px) {
-  .play { --left: 256px; } .where { display: block; } .heropod { --face: 116px; --big: 64px; --orb: 54px; --r: 136px; --cx: 68px; --cy: 68px; --edge: 10px; } .tools { left: 14px; }
+  .play { --left: 238px; } .where { display: block; } .heropod { --face: 132px; --big: 64px; --orb: 54px; --r: 104px; --cx: 80px; --cy: 80px; --edge: 10px; } .tools { left: 14px; }
 }
