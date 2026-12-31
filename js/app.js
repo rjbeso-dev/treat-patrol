@@ -1,0 +1,1010 @@
+// Treat Patrol: screens, dialogs, HUD, tray, loop, save and sync.
+(function () {
+  const TP = (window.TP = window.TP || {});
+  const root = document.getElementById('app'), live = document.getElementById('live');
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const isInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+  const LAST = TP.LEVELS.length - 1;
+
+  /* ---------- icons ---------- */
+  const O = 'stroke="#4a2b29" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
+  const L = 'fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
+  const STAR = 'M12 2.6l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17l-5.7 3.1 1.2-6.4L2.8 9.3l6.4-.8z';
+  const ICONS = {
+    heart: `<path ${O} fill="#ec4a36" d="M12 20.5C5 15.500 2.500 12 2.500 8.500a4.900 4.900 0 0 1 9.500-1.700 4.900 4.900 0 0 1 9.500 1.700c0 3.500-2.500 7-9.500 12z"/><path d="M6 8.200c.2-1.200.9-1.800 2-2" stroke="#fff" stroke-width="1.800" fill="none" stroke-linecap="round"/>`,
+    coin: `<circle ${O} fill="#ffc94a" cx="12" cy="12" r="9.500"/><ellipse cx="12" cy="14.800" rx="3.800" ry="3" fill="#4a2b29"/><circle cx="7.600" cy="11" r="1.500" fill="#4a2b29"/><circle cx="10.400" cy="8.600" r="1.600" fill="#4a2b29"/><circle cx="13.600" cy="8.600" r="1.600" fill="#4a2b29"/><circle cx="16.400" cy="11" r="1.500" fill="#4a2b29"/>`,
+    star: `<path ${O} fill="#ffc94a" d="${STAR}"/>`,
+    star0: `<path stroke="#b99e97" stroke-width="2" stroke-linejoin="round" fill="#f3e4df" d="${STAR}"/>`,
+    lock: `<path d="M7.500 11V8a4.500 4.500 0 0 1 9 0v3" fill="none" ${O}/><rect ${O} fill="#ffe08a" x="4.500" y="10.500" width="15" height="10.500" rx="3"/><path d="M12 14.500v2.500" ${O}/>`,
+    gear: `<path ${O} fill="#ffe08a" d="M10 2.500h4l.6 2.700 2 .9 2.400-1.500 2.600 2.900-1.600 2.200.6 2.100 2 1v3l-2.700.7-1 1.800 1 2.300-3 1.900-1.900-1.900h-2l-1.900 1.900-3-1.900 1-2.300-1-1.800-2.700-.7v-3l2-1 .6-2.100L4.400 7.500 7 4.600l2.400 1.500z" transform="translate(0 -.2)"/><circle ${O} cx="12" cy="12" r="3" fill="#fff"/>`,
+    sound: `<path ${O} fill="#ffe08a" d="M3.500 9.500h3.700L12 5v14l-4.800-4.500H3.500z"/><path ${O} fill="none" d="M15.500 9.200c1.500 1.600 1.500 4 0 5.600M18.300 6.500c3.200 3 3.200 8 0 11"/>`,
+    mute: `<path ${O} fill="#f3e4df" d="M3.500 9.500h3.700L12 5v14l-4.800-4.500H3.500z"/><path ${O} d="M16 9.500l5 5M21 9.500l-5 5"/>`,
+    pause: `<path d="M8.500 6v12M15.500 6v12" ${L} stroke-width="4.500"/>`,
+    close: `<path d="M6 6l12 12M18 6L6 18" ${L}/>`,
+    back: `<path d="M14.500 5l-7 7 7 7" ${L}/>`,
+    tick: `<circle ${O} fill="#ec4a36" cx="12" cy="12" r="10"/><path d="M7.500 12.300l3.200 3.200 5.800-6.500" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+    up: `<path d="M12 19V5M5.500 11.500L12 5l6.500 6.500" ${L}/>`,
+    howl: `<path ${O} fill="#ec4a36" d="M3 9.500l8-4.500v14l-8-4.500z"/><path ${O} fill="none" d="M14.500 9c1.500 1.800 1.500 4.200 0 6M17.500 6.500c3 3.200 3 7.800 0 11"/>`,
+    freeze: `<path d="M12 2.500v19M3.800 7.200l16.400 9.600M20.200 7.200L3.800 16.800M9 4l3 2.500L15 4M9 20l3-2.500 3 2.500" fill="none" stroke="#4a2b29" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 2.500v19M3.800 7.200l16.400 9.600M20.200 7.200L3.800 16.800M9 4l3 2.500L15 4M9 20l3-2.500 3 2.500" fill="none" stroke="#8fd8ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`,
+    charge: `<path ${O} fill="#8edff0" d="M12 2.500l8 2.800v6.200c0 5-3.500 8.300-8 10-4.500-1.700-8-5-8-10V5.300z"/><path d="M12 6v11.500M7 10.500h10" stroke="#fff" stroke-width="2.600" stroke-linecap="round"/>`,
+    strike: `<path ${O} fill="#ec4a36" d="M4 4c4 3.500 6 8.500 6 16C5.500 15.500 3.500 10 4 4zM10.500 3c4 4 5.500 9 5 17-4-5-5.500-11-5-17zM17 4c3 3.500 4 7.500 3.300 13C17.500 13 16.500 9 17 4z"/>`,
+    treats: `<path ${O} fill="#fff" d="M7.200 9.800a3 3 0 1 1 2.600-2.600l7 7a3 3 0 1 1-2.600 2.600z" transform="translate(0 1)"/><path ${O} fill="#ffc94a" d="M17.500 2.500v4M15.500 4.500h4M4.500 17v4M2.500 19h4"/>`,
+  };
+  const DARK = 'stroke="#4a2b29" stroke-width="2.400" stroke-linejoin="round" stroke-linecap="round"';
+  const TONE = { toss: '#ffa996', sound: '#cdb8f3', cold: '#93daf0', light: '#ffd86b', scent: '#f9aecb', none: '#b4e07f' }; // card colour per attack type
+  Object.assign(ICONS, {
+    paw: `<g fill="currentColor"><ellipse cx="12" cy="16" rx="5.200" ry="4.300"/><ellipse cx="5.500" cy="10.800" rx="2" ry="2.800" transform="rotate(-24 5.500 10.800)"/><ellipse cx="9.700" cy="7" rx="2" ry="2.900" transform="rotate(-6 9.700 7)"/><ellipse cx="14.300" cy="7" rx="2" ry="2.900" transform="rotate(6 14.300 7)"/><ellipse cx="18.500" cy="10.800" rx="2" ry="2.800" transform="rotate(24 18.500 10.800)"/></g>`,
+    volley: `<circle ${O} fill="#5a5560" cx="10.500" cy="14" r="7.500"/><path d="M15.500 8.500C17 6 19 7 19.500 4.500" fill="none" ${O}/><circle cx="19.800" cy="4" r="2.300" fill="#ffb52e"/><path d="M7 12c.5-1.500 1.500-2.500 3-3" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+    feast: `<path ${O} fill="#4bb3d8" d="M3 11.500h18c0 5.500-3.800 9-9 9s-9-3.500-9-9z"/><path d="M8.500 8c-1.300-1.500 1.300-2.500 0-4.500M12.500 8c-1.300-1.500 1.300-2.500 0-4.500M16.500 8c-1.300-1.500 1.300-2.500 0-4.500" fill="none" ${O}/><path d="M12 18.500c-3-1.700-3.300-4-1.700-4.300.8-.1 1.400.4 1.700 1 .3-.6.900-1.100 1.700-1 1.600.3 1.300 2.600-1.700 4.300z" fill="#fff"/>`,
+    shrink: `<path ${O} fill="#e9f7fb" d="M9.500 3h5v6l5 8.500c.8 1.600 0 3.500-2 3.500h-11c-2 0-2.800-1.900-2-3.500l5-8.500z"/><path d="M7 15.500h10l1.500 3c.3.700 0 1.200-.8 1.200H6.300c-.8 0-1.100-.5-.8-1.200z" fill="#9a78dd"/><path d="M8 3h8" ${O}/>`,
+    blaze: `<path ${O} fill="#ff7a33" d="M12 21.500c-5 0-7.500-3.300-7.500-7 0-3 2-4.500 2.500-7 2 1 2.500 2.500 2.500 3.500C11 9 11.500 5.500 10.500 2.500c5 2 9 6.500 9 11.500 0 4.200-2.700 7.500-7.500 7.500z"/><path fill="#ffe08a" d="M12 19.500c-2 0-3.300-1.300-3.300-3 0-2 1.800-2.700 2.800-4.800 1.800 1.300 3.800 2.600 3.800 4.900 0 1.700-1.300 2.900-3.300 2.900z"/>`,
+    treat: `<path ${O} fill="#e9a565" d="M7.300 10.700a3.100 3.100 0 1 1 1.300-4.300 3.100 3.100 0 1 1 4 1.900l3.100 3.100a3.100 3.100 0 1 1 1.900 4 3.100 3.100 0 1 1-4.300 1.300z" transform="translate(-.5 .5)"/>`,
+    see: `<path ${DARK} fill="#fff" d="M2.500 12C7 4.800 17 4.800 21.500 12 17 19.200 7 19.200 2.500 12z"/><circle cx="12" cy="12" r="3.600" fill="#4a2b29"/>`,
+    pierce: `<path ${DARK} fill="#c9d2d6" d="M7 3.500h10l5 8.500-5 8.500H7L2 12z"/><path ${DARK} fill="#ffc94a" d="M13.500 5.500L7.500 13H12l-1.500 5.500L16.500 11H12z"/>`,
+    multi: `<g ${DARK} fill="#ff8b78"><circle cx="12" cy="6.500" r="3.700"/><circle cx="6.500" cy="16" r="3.700"/><circle cx="17.500" cy="16" r="3.700"/></g>`,
+    burst: `<path ${DARK} fill="#ffc94a" d="M12 2l2.400 5.300 5.500-2.200-2.200 5.500L23 13l-5.300 2.300 1.700 5.500-5.400-2L12 23l-2-4.200-5.400 2 1.700-5.500L1 13l5.300-2.400L4.100 5.100l5.500 2.200z"/>`,
+    fast: `<path ${DARK} fill="#ffc94a" d="M3 5l8 7-8 7zM12.500 5l8 7-8 7z"/>`,
+    range: `<circle ${DARK} fill="#fff" cx="12" cy="12" r="9.300"/><circle ${DARK} fill="#ff8b78" cx="12" cy="12" r="4"/>`,
+    dizzy: `<path ${DARK} fill="none" d="M12 12c1.500-1.500 3.500.5 2 2.500s-6 1.500-6.300-2C7.400 8 12 6 15.500 8s4.500 7 1.500 10.500-9.500 3-12.500-1"/>`,
+    cold: `<path ${DARK} fill="none" d="M12 2.500v19M3.800 7.200l16.400 9.600M20.200 7.200L3.800 16.800"/>`,
+    power: `<path ${DARK} fill="#ff6a55" d="M12 21c-4 0-6-1.800-6-4.300C6 14 9 11.500 12 11.500s6 2.500 6 5.200c0 2.500-2 4.300-6 4.300z"/><g ${DARK} fill="#ff6a55"><circle cx="4.500" cy="10.500" r="2.300"/><circle cx="9" cy="5" r="2.500"/><circle cx="15" cy="5" r="2.500"/><circle cx="19.500" cy="10.500" r="2.300"/></g>`,
+    tree: `<path ${DARK} fill="#ffe08a" d="M3 19h18v3H3zM5 11h7v3H5zM12 3h8v3h-8z"/><path ${DARK} d="M8.500 14v5M16 6v13"/>`,
+  });
+  for (const t in TP.TRAITS) ICONS['t-' + t] = null; // drawn from TP.TRAIT_ART below
+  function traitPic(t) { const A = TP.TRAIT_ART[t]; ICONS['t-' + t] = ICONS['t-' + t] || `<circle ${O} cx="12" cy="12" r="10.800" fill="${A.bg}"/><path d="${A.d}" transform="translate(2.200 2.200) scale(.82)" fill="#fff" ${DARK}/>`; return svg('t-' + t, 'trait'); }
+  function svg(name, cls) {
+    const t = document.createElement('template');
+    t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+    const el = t.content.firstChild;
+    if (cls) el.setAttribute('class', cls);
+    return el;
+  }
+
+  /* ---------- tiny DOM helper; strings always become text nodes ---------- */
+  function h(tag, props, ...kids) {
+    const [name, ...cls] = tag.split('.');
+    const el = document.createElement(name || 'div');
+    if (cls.length) el.className = cls.join(' ');
+    if (name === 'button') el.type = 'button';
+    for (const k in props || {}) {
+      const v = props[k];
+      if (v == null || v === false) continue;
+      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'style') for (const s in v) el.style.setProperty(s, v[s]);
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    el.append(...kids.flat(9).filter(x => x != null && x !== false));
+    return el;
+  }
+  // icon functions return shared cached canvases, so each use gets its own copy
+  function copy(src) {
+    const c = document.createElement('canvas');
+    c.width = src.width; c.height = src.height;
+    c.style.width = src.style.width || src.width / 2 + 'px';
+    c.style.height = src.style.height || src.height / 2 + 'px';
+    c.getContext('2d').drawImage(src, 0, 0);
+    c.setAttribute('aria-hidden', 'true');
+    return c;
+  }
+  const petPic = (k, px, silhouette, v) => copy(TP.petIcon(k, px, { silhouette: !!silhouette, v }));
+  const lookAt = (k, path, tier) => (tier > 0 ? `${k}|${path}|${tier}` : ''); // what a pet wears at a tier, see looks.js
+  const foePic = (k, px) => copy(TP.foeIcon(k, px));
+  const sfx = n => { try { TP.sfx(n); } catch (e) { /* sound is optional */ } };
+  const say = t => { live.textContent = t; };
+  const btn = (cls, label, on, props) => h('button.btn' + (cls ? '.' + cls : ''), { onclick: on, ...props }, label);
+  const icoBtn = (name, label, on, cls) => btn('ico' + (cls ? '.' + cls : ''), svg(name), on, { 'aria-label': label, title: label });
+  const starRow = n => h('div.stars', { role: 'img', 'aria-label': `${n} of 3 stars` }, [1, 2, 3].map(i => svg(i <= n ? 'star' : 'star0')));
+
+  /* ---------- state ---------- */
+  const KEY = 'treat-patrol';
+  const PREF = ['mochi', 'biscuit', 'duke', 'pixel', 'nori', 'pepper', 'salem', 'storm', 'mango', 'duchess', 'latte', 'goldie', 'maple', 'cleo', 'clover', 'toffee', 'tinker', 'pearl', 'cinder', 'nova'];
+  const plain = o => !!o && typeof o === 'object' && !Array.isArray(o);
+  function cleanTeam(a) { return Array.isArray(a) ? [...new Set(a.filter(k => own(TP.PETS, k)))].slice(0, 5) : []; }
+  function cleanStars(o) {
+    const out = {};
+    if (plain(o)) for (let l = 0; l <= LAST; l++) for (let d = 0; d < 3; d++) {
+      const k = l + '-' + d;
+      if (own(o, k) && isInt(o[k], 1, 3)) out[k] = o[k];
+    }
+    return out;
+  }
+  const cleanMet = a => Array.isArray(a) ? Object.keys(TP.FOES).filter(k => a.includes(k)) : [];
+  function cleanUp(q) {
+    if (TP.isHero(q.k)) return [0]; // its level comes from the xp of the run
+    const u = Array.isArray(q.up) ? [0, 1].map(i => isInt(q.up[i], 0, TP.TIERS) ? q.up[i] : 0) : [0, 0];
+    if (u[0] > 2 && u[1] > 2) u[1] = 2;
+    return u;
+  }
+  function cleanRun(r) {
+    if (!plain(r) || !isInt(r.level, 0, LAST) || !isInt(r.diff, 0, 2) || !own(TP.HEROES, r.hero) || !plain(r.data)) return null;
+    const team = cleanTeam(r.team), s = r.data, num = (v, a, b) => (Number.isFinite(v) ? clamp(v, a, b) : a);
+    if (!team.length || !Array.isArray(s.pets) || !isInt(s.wave, 0, TP.LEVELS[r.level].waves - 1)) return null;
+    const pets = [], used = new Set();
+    let nid = 1;
+    for (const q of s.pets.slice(0, TP.W * TP.H)) {
+      if (!plain(q) || !(q.k === r.hero || team.includes(q.k)) || !isInt(q.c, 0, TP.W - 1) || !isInt(q.r, 0, TP.H - 1)) continue;
+      const cell = q.c + ',' + q.r;
+      if (used.has(cell) || (q.k === r.hero && pets.some(x => x.k === q.k))) continue;
+      used.add(cell);
+      pets.push({ id: nid++, k: q.k, c: q.c, r: q.r, up: cleanUp(q), mode: ['first', 'last', 'close', 'strong'].includes(q.mode) ? q.mode : 'first', face: q.face === -1 ? -1 : 1, spent: num(q.spent, 0, 1e5) });
+    }
+    const data = { v: 2, level: r.level, diff: r.diff, team, hero: r.hero, coins: num(s.coins, 0, 1e6), lives: Math.round(num(s.lives, 1, TP.DIFF[r.diff].lives)),
+      wave: s.wave, over: 0, t: num(s.t, 0, 1e7), ab: num(s.ab, 0, 120), ab2: num(s.ab2, 0, 120), hxp: Number.isFinite(s.hxp) ? clamp(s.hxp, 0, 1e5) : undefined, nid, pets };
+    return { level: r.level, diff: r.diff, team, hero: r.hero, data };
+  }
+  function cleanTree(o) {
+    const out = {};
+    for (const k in TP.SKILLS) { const v = plain(o) && own(o, k) && Array.isArray(o[k]) ? o[k] : []; out[k] = [0, 1].map(i => isInt(v[i], 1, TP.TIERS) ? v[i] : 1); }
+    return out;
+  }
+  // saves from before xp: skills already learned stay, as if their xp was earned
+  const treeXP = t => t.reduce((n, x) => { for (let i = 1; i < x; i++) n += TP.skillXP(i); return n; }, 0);
+  function cleanXP(o, tree) {
+    const out = {};
+    for (const k in TP.SKILLS) out[k] = Math.max(treeXP(tree[k]), plain(o) && own(o, k) && isInt(o[k], 0, 1e8) ? o[k] : 0);
+    return out;
+  }
+  // before 31 Dec 2026 beating a fixed level brought each friend, so older saves keep everyone they had
+  const HAD = { queen: 12 }, had = (stars, u) => !u || [0, 1, 2].some(d => stars[u - 1 + '-' + d]);
+  const cleanPals = (a, stars) => Object.keys(TP.PETS).filter(k => !TP.PETS[k].u || (Array.isArray(a) ? a.includes(k) : had(stars, TP.PETS[k].u)));
+  const cleanHired = (a, stars) => Object.keys(TP.HEROES).filter(k => TP.HEROES[k].treats && (Array.isArray(a) ? a.includes(k) : had(stars, HAD[k] || TP.HEROES[k].u)));
+  // saves from before skill trees get treats for the levels already beaten
+  function backPay(stars) { let n = 15; for (const k in stars) n += stars[k] * 8 + TP.LEVELS[+k.split('-')[0]].waves * 2; return n; }
+  // paid heroes that an older save already had: they never cost treats
+  const cleanGifts = (a, saved, hired) => Array.isArray(saved) ? hired.filter(k => Array.isArray(a) && a.includes(k)) : hired.slice();
+  function clean(o) {
+    o = plain(o) ? o : {};
+    const team = cleanTeam(o.team), stars = cleanStars(o.stars), tree = cleanTree(o.tree), hired = cleanHired(o.hired, stars);
+    return {
+      v: 1, gen: isInt(o.gen, 0, 1e9) ? o.gen : 0, stars, tree, xp: cleanXP(o.xp, tree), pals: cleanPals(o.pals, stars), hired,
+      gifts: cleanGifts(o.gifts, o.hired, hired), earned: isInt(o.earned, 0, 1e7) ? o.earned : backPay(stars),
+      team: team.length ? team : ['mochi', 'biscuit'], hero: own(TP.HEROES, o.hero) ? o.hero : 'captain',
+      diff: isInt(o.diff, 0, 2) ? o.diff : 1, sound: o.sound !== false, speed: isInt(o.speed, 1, 3) ? o.speed : 1,
+      met: cleanMet(o.met), hints: o.hints === true, run: cleanRun(o.run),
+    };
+  }
+  let localOk = false;
+  function load() {
+    try { const raw = localStorage.getItem(KEY); localOk = true; return clean(raw ? JSON.parse(raw) : {}); }
+    catch (e) { return clean({}); }
+  }
+  let state = load();
+  function persist() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); localOk = true; } catch (e) { localOk = false; }
+    queueSync();
+  }
+  const starsOf = (l, d) => state.stars[l + '-' + d] || 0;
+  const beaten = l => [0, 1, 2].some(d => starsOf(l, d) > 0);
+  const isOpen = l => l === 0 || beaten(l - 1);
+  const unlocked = k => TP.isHero(k) ? (TP.HEROES[k].treats ? state.hired.includes(k) : !TP.HEROES[k].u || beaten(TP.HEROES[k].u - 1)) : state.pals.includes(k);
+  const treats = () => Math.max(0, state.earned - state.hired.reduce((n, k) => n + (state.gifts.includes(k) ? 0 : TP.HEROES[k].treats), 0));
+  const xpOf = k => Math.max(0, state.xp[k] - treeXP(state.tree[k]));
+  const ready = k => unlocked(k) && state.tree[k].some(t => t < TP.TIERS && TP.skillXP(t) <= xpOf(k)); // something new to learn
+  const canLearn = () => Object.keys(TP.SKILLS).some(ready);
+  const left = g => TP.GROUPS[g].pets.filter(k => !unlocked(k));
+  // picks waiting in a group: slots of beaten levels minus friends already chosen
+  const picks = g => Math.max(0, Math.min(left(g).length, TP.SLOTS.filter(q => q.g === g && beaten(q.at - 1)).length - TP.GROUPS[g].pets.filter(k => TP.PETS[k].u && unlocked(k)).length));
+  const nextPick = g => { const q = TP.SLOTS.find(q => q.g === g && !beaten(q.at - 1)); return q ? q.at : 0; };
+  const forSale = k => !unlocked(k) && !!TP.HEROES[k].treats && beaten(TP.HEROES[k].u - 1);
+  const canHire = k => forSale(k) && TP.HEROES[k].treats <= treats();
+  const petNews = () => TP.GROUPS.some((q, g) => picks(g)) || Object.keys(TP.HEROES).some(canHire);
+  const num = n => n.toLocaleString('en-US');
+  const totalStars = () => Object.values(state.stars).reduce((a, b) => a + b, 0);
+  const currentLevel = () => { for (let l = 0; l <= LAST; l++) if (!beaten(l) && isOpen(l)) return l; return LAST; };
+  function savedRun() {
+    const r = state.run;
+    return r && isOpen(r.level) && unlocked(r.hero) && r.team.every(unlocked) ? r : null;
+  }
+
+  /* ---------- account sync ---------- */
+  const sync = { doc: null, last: null, busy: false, again: false, timer: 0, ok: false, reset: false, seen: 0 };
+  const syncable = () => ({ v: 1, gen: state.gen, stars: { ...state.stars }, met: [...state.met].sort(), earned: state.earned, tree: cleanTree(state.tree), xp: { ...state.xp }, pals: [...state.pals], hired: [...state.hired], gifts: [...state.gifts] });
+  const syncKey = o => JSON.stringify([o.gen, Object.keys(o.stars).sort().map(k => [k, o.stars[k]]), [...o.met].sort(), o.earned, Object.keys(TP.SKILLS).map(k => [o.tree[k], o.xp[k]]), o.pals, o.hired, o.gifts]);
+  function merge(raw) {
+    const r = clean(raw), before = syncKey(syncable());
+    if (sync.reset) { state.gen = Math.max(state.gen, r.gen + 1); sync.reset = false; }
+    if (r.gen > state.gen) {
+      state.gen = r.gen; state.stars = r.stars; state.met = r.met; state.earned = r.earned; state.tree = r.tree; state.xp = r.xp; state.pals = r.pals; state.hired = r.hired; state.gifts = r.gifts; state.run = null;
+    } else if (r.gen === state.gen) {
+      for (const k in r.stars) state.stars[k] = Math.max(state.stars[k] || 0, r.stars[k]);
+      state.met = cleanMet([...state.met, ...r.met]); state.earned = Math.max(state.earned, r.earned);
+      for (const k in state.tree) state.tree[k] = state.tree[k].map((t, i) => Math.max(t, r.tree[k][i]));
+      for (const k in state.xp) state.xp[k] = Math.max(state.xp[k], r.xp[k], treeXP(state.tree[k]));
+      const both = (a, b, set) => Object.keys(set).filter(k => a.includes(k) || b.includes(k));
+      state.pals = both(state.pals, r.pals, TP.PETS); state.hired = both(state.hired, r.hired, TP.HEROES); state.gifts = both(state.gifts, r.gifts, TP.HEROES);
+    }
+    if (syncKey(syncable()) !== before) {
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* account copy still holds it */ }
+      if (screen !== 'game' && !dialogs.length) go(screen);
+    }
+  }
+  function queueSync(ms = 1500) {
+    if (!sync.doc) return;
+    if (sync.last !== null && syncKey(syncable()) === sync.last) return;
+    clearTimeout(sync.timer); sync.timer = setTimeout(runSync, ms);
+  }
+  // read, merge, then write if anything differs; one pass at a time
+  async function runSync() {
+    if (!sync.doc) return;
+    if (sync.busy) { sync.again = true; return; }
+    sync.busy = true;
+    let retry = 0;
+    try {
+      const snap = await sync.doc.get();
+      if (snap.metadata && snap.metadata.fromCache === true) retry = 8000;
+      else {
+        const data = snap.exists ? snap.data() : null;
+        const remote = data ? clean(data) : null;
+        if (data) merge(data); else sync.reset = false;
+        const mine = syncable(), key = syncKey(mine);
+        if (!remote || syncKey(remote) !== key) await sync.doc.set(mine);
+        sync.last = key; sync.ok = true; sync.seen = Date.now();
+      }
+    } catch (e) { sync.ok = false; retry = 20000; }
+    sync.busy = false;
+    if (sync.again) { sync.again = false; retry = retry || 500; }
+    if (retry) { clearTimeout(sync.timer); sync.timer = setTimeout(runSync, retry); }
+    else queueSync();
+    paintSaved();
+  }
+  async function connect() {
+    if (!window.claude || !window.claude.use) return;
+    try {
+      const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      if (!db || !user) return;
+      const id = await user.id();
+      if (!id) return;
+      sync.doc = db.doc('data/users/' + id + '/save');
+      runSync();
+    } catch (e) { /* stays on this device */ }
+  }
+  function paintSaved() {
+    const el = document.querySelector('.saved');
+    if (!el) return;
+    const synced = sync.ok && sync.last === syncKey(syncable());
+    el.textContent = synced ? 'Saved to your account' : localOk ? 'Saved on this device' : 'This browser is not keeping saves, so progress lasts until you close the page';
+  }
+
+  /* ---------- dialogs ---------- */
+  const dialogs = [];
+  function dialog({ cls, label, title, x = true, sticky, onclose }, ...body) {
+    const el = h('dialog' + (cls ? '.' + cls : ''), { 'aria-label': label || title, tabindex: '-1' });
+    const d = { el, close(quiet) {
+      const i = dialogs.indexOf(d);
+      if (i < 0) return;
+      dialogs.splice(i, 1); el.close(); el.remove();
+      if (!quiet && onclose) onclose();
+    } };
+    if (title && x) el.append(h('.top', null, h('h2', null, title), icoBtn('close', 'Close', () => d.close())));
+    else if (title) el.append(h('h2', null, title));
+    el.append(...body.flat(9).filter(Boolean));
+    el.addEventListener('cancel', e => { e.preventDefault(); if (!sticky) d.close(); });
+    let downOut = false;
+    el.addEventListener('pointerdown', e => { downOut = e.target === el && outside(el, e); });
+    el.addEventListener('click', e => { if (!sticky && downOut && e.target === el && outside(el, e)) d.close(); });
+    document.body.append(el);
+    dialogs.push(d);
+    el.showModal(); el.focus(); el.scrollTop = 0;
+    return d;
+  }
+  function outside(el, e) { const r = el.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; }
+  const closeAll = () => { while (dialogs.length) dialogs[dialogs.length - 1].close(true); };
+
+  function toggle(label, get, set) {
+    const b = h('button.set', { role: 'switch', 'aria-checked': String(get()), onclick: () => { set(!get()); b.setAttribute('aria-checked', String(get())); } }, h('span', null, label), h('span.switch'));
+    return b;
+  }
+  function setSound(v) { state.sound = v; try { TP.setMuted(!v); } catch (e) { /* no audio */ } persist(); }
+  function openSettings() {
+    const zone = h('div', { style: { 'margin-top': '14px' } });
+    const idle = () => zone.replaceChildren(btn('', 'Reset progress', () => {
+      zone.replaceChildren(h('.note', { role: 'group', 'aria-label': 'Reset progress' },
+        h('p', null, h('b', null, 'Start over? '), 'All stars, treats, XP, skills, friends and the saved level will be cleared.'),
+        h('.row', { style: { 'margin-top': '12px' } }, btn('butter', 'Keep playing', idle), btn('', 'Clear it all', reset))));
+      zone.querySelector('button').focus(); zone.scrollIntoView({ block: 'nearest' });
+    }));
+    const reset = () => {
+      const keep = state;
+      state = clean({ gen: keep.gen + 1, sound: keep.sound, speed: keep.speed });
+      sync.reset = !!(window.claude && window.claude.use) && sync.last === null;
+      leaveGame(true); closeAll(); persist(); go('home'); say('Progress cleared');
+    };
+    idle();
+    dialog({ title: 'Settings', onclose: () => { if (screen === 'home') go('home'); } },
+      toggle('Sound', () => state.sound, setSound),
+      zone, h('p.saved'));
+    paintSaved();
+  }
+
+  /* ---------- screens ---------- */
+  let screen = 'home', view = null, game = null; // game = live session, see enterGame
+  function mount(el) { root.replaceChildren(el); view = el; }
+  const from = { pets: 'home', skills: 'pets' };
+  function go(name, back) {
+    const now = game ? 'map' : screen;
+    if (!back && (name === 'pets' || name === 'skills') && now !== name && !(name === 'pets' && now === 'skills')) from[name] = now;
+    if (name === 'game') { if (!game) { const r = savedRun(); if (r) return resume(r); name = 'map'; } else return; }
+    leaveGame();
+    screen = name;
+    ({ home: showHome, map: showMap, pets: showPets, skills: showSkills }[name] || showHome)();
+  }
+
+  let homeCv = null;
+  function showHome() {
+    screen = 'home';
+    const run = savedRun();
+    homeCv = h('canvas', { 'aria-hidden': 'true' });
+    homeCv.t0 = -1;
+    const snd = icoBtn(state.sound ? 'sound' : 'mute', 'Sound', () => {
+      setSound(!state.sound); snd.replaceChildren(svg(state.sound ? 'sound' : 'mute')); snd.setAttribute('aria-pressed', String(state.sound));
+    });
+    snd.setAttribute('aria-pressed', String(state.sound));
+    mount(h('main.screen.home', null, homeCv,
+      h('.title', null, h('h1', null, 'Treat Patrol'), h('p', null, 'Cats and dogs guard the treat bowl')),
+      h('.corner', null, snd, icoBtn('gear', 'Settings', openSettings)),
+      h('.menu', null,
+        run ? btn('go.big', `Continue level ${run.level + 1}`, () => resume(run)) : btn('go.big', 'Play', () => totalStars() ? go('map') : openPrep(0)),
+        (run || totalStars() > 0) && run && btn('butter', 'Level map', () => go('map')),
+        btn('butter' + (petNews() ? '.fresh' : ''), 'Pets', () => go('pets')), btn('butter' + (canLearn() ? '.fresh' : ''), 'Skills', () => go('skills')))));
+  }
+
+  const bar = (title, ...more) => h('header.bar', null, screen === 'pets' && petTab === 'foes' ? icoBtn('back', 'Pets', () => { petTab = 'pets'; showPets(); }) : from[screen] ? icoBtn('back', 'Back', () => go(from[screen], true)) : icoBtn('back', 'Home', () => go('home')), h('h1', null, title), more);
+  let spot = null, mapWatch = null, page = null; // spot = stop where the hero was last seen, page = trail being looked at
+  const pageOf = level => TP.MAPS.findIndex(m => level <= m.to);
+  const pageStars = m => { let n = 0; for (let l = m.from; l <= m.to; l++) for (let d = 0; d < 3; d++) n += starsOf(l, d); return n; };
+  function turnTo(p) { page = p; showMap(); }
+  function openWorlds() {
+    const d = dialog({ title: 'Worlds', cls: 'worlds' }, TP.MAPS.map((m, i) => {
+      const open = isOpen(m.from);
+      return h('button.wrow' + (i === page ? '.on' : ''), { onclick: () => { d.close(true); turnTo(i); } },
+        h('span.swatch', { style: { background: `linear-gradient(135deg, ${TP.WORLDS[m.worlds[0]].g1} 50%, ${TP.WORLDS[m.worlds[0]].path} 50%)` } }, open ? null : svg('lock')),
+        h('span.wn', null, h('b', null, m.n), h('small', null, `Levels ${m.from + 1} to ${m.to + 1}`)), h('span.tally', null, svg('star'), `${pageStars(m)}/${(m.to - m.from + 1) * 9}`));
+    }));
+    const on = d.el.querySelector('.on'); if (on) on.scrollIntoView({ block: 'center' });
+  }
+  function showMap() {
+    const here = pageOf(currentLevel());
+    if (screen !== 'map' || page === null) page = here;
+    screen = 'map';
+    if (mapWatch) mapWatch.disconnect();
+    const cur = currentLevel(), hero = unlocked(state.hero) ? state.hero : 'captain';
+    const cv = h('canvas', { 'aria-hidden': 'true' }), stops = h('.stops'), trail = h('.trail', null, cv, stops), M = TP.MAPS[page], mine = page === here;
+    const el = h('main.screen.scroll.map', null, bar('Map', h('span.tally', { 'aria-label': `${totalStars()} of ${(LAST + 1) * 9} stars` }, svg('star'), `${totalStars()}/${(LAST + 1) * 9}`), btn('butter' + (petNews() ? '.fresh' : ''), 'Pets', () => go('pets'))),
+      h('nav.trip', { 'aria-label': 'Worlds' }, h('button.arr', { 'aria-label': 'Previous world', disabled: page === 0, onclick: () => turnTo(page - 1) }, svg('back')),
+        h('button.now', { onclick: openWorlds, 'aria-label': `${M.n}, levels ${M.from + 1} to ${M.to + 1}. Choose a world` }, h('b', null, M.n), h('small', null, `Levels ${M.from + 1} to ${M.to + 1}`)),
+        h('button.arr.nx', { 'aria-label': 'Next world', disabled: page === TP.MAPS.length - 1, onclick: () => turnTo(page + 1) }, svg('back'))), trail,
+      h('.dockbtn', null, btn('coral' + (canLearn() ? '.fresh' : ''), [svg('tree'), 'Skill trees'], () => go('skills'))));
+    mount(el);
+    let width = 0;
+    const draw = () => {
+      const w = Math.round(trail.clientWidth);
+      if (!w || w === width) return;
+      const first = !width, mid = first ? 0 : (el.scrollTop + el.clientHeight / 2) / trail.clientHeight;
+      width = w;
+      const L = TP.mapLayout(w, page), q = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(9e6 / (w * L.h)));
+      // world signs stand on the side the road is not using
+      const y = page ? [] : [L.h - 28, ...L.borders.map(b => b - 2)], at = l => L.at[l - M.from];
+      L.signs = y.map((sy, i) => {
+        const near = L.road.reduce((m, p) => Math.abs(p.y - sy) < Math.abs(m.y - sy) ? p : m);
+        return { x: i ? (near.x > w / 2 ? Math.max(108, w * .2) : w - Math.max(108, w * .2)) : Math.max(76, w * .2), y: sy };
+      });
+      trail.style.height = L.h + 'px';
+      cv.width = Math.round(w * q); cv.height = Math.round(L.h * q);
+      const c = cv.getContext('2d'); c.scale(q, q);
+      TP.paintMap(c, L, mine ? at(cur) : page < here ? 1e9 : -1);
+      const pos = p => ({ left: p.x + 'px', top: p.y + 'px' });
+      const me = mine && h('.me', { 'aria-hidden': 'true', style: pos(L.stops[cur - M.from]) }, h('div', null, petPic(hero, 62)));
+      const gate = page < TP.MAPS.length - 1 && h('button.gate', { style: { left: '50%', top: (page ? 48 : 60) + 'px' }, onclick: () => turnTo(page + 1) }, `To ${TP.MAPS[page + 1].n}`);
+      stops.replaceChildren(
+        ...L.signs.map((q, i) => h('h2.sign', { style: pos(q) }, TP.WORLDS[i].n)),
+        ...L.stops.map((q, i) => stopAt(TP.LEVELS[M.from + i], M.from + i, M.from + i === cur, q, w)),
+        ...[gate, me].filter(Boolean));
+      if (first) {
+        el.scrollTop = mine ? L.stops[cur - M.from].y - el.clientHeight * .5 : L.h;
+        if (!mine) return;
+        const from = spot; spot = cur;
+        if (from !== null && from >= M.from && from < cur && !calm.matches && me.animate) {
+          const path = L.road.slice(at(from), at(cur) + 1), end = L.stops[cur - M.from];
+          me.animate(path.map(p => ({ transform: `translate(${p.x - end.x}px, ${p.y - end.y}px)` })), { duration: 1500, easing: 'ease-in-out', delay: 250, fill: 'backwards' });
+        }
+      } else el.scrollTop = mid * L.h - el.clientHeight / 2;
+    };
+    draw();
+    if (window.ResizeObserver) { mapWatch = new ResizeObserver(draw); mapWatch.observe(trail); }
+  }
+  function stopAt(lv, i, now, p, w) {
+    const open = isOpen(i), got = beaten(i), best = Math.max(...[0, 1, 2].map(d => starsOf(i, d)));
+    const gift = TP.rewards(i + 1), any = gift.picks.length + gift.heroes.length > 0;
+    const c = h('button.stop.w' + lv.w + (got ? '.done' : '') + (now && !got ? '.now' : '') + (open ? '' : '.shut') + (p.x > w / 2 ? '.right' : ''), {
+      style: { left: p.x + 'px', top: p.y + 'px' }, 'aria-disabled': open ? null : 'true',
+      'aria-label': `Level ${i + 1}, ${lv.n}. ${TP.bossOf(i) ? 'Boss level. ' : ''}` + (open ? `Best: ${best} of 3 stars. ` : `Beat level ${i} to open. `) + (!any || got ? '' : gift.picks.length ? `Lets you choose a new ${TP.GROUPS[gift.picks[0]].one}` : 'Brings a new hero'),
+      onclick: () => { if (open) return openPrep(i); shake(c.firstChild); say(`Beat level ${i} to open`); },
+    }, h('span.disc', null, open ? h('b', null, String(i + 1)) : svg('lock')),
+      TP.bossOf(i) && h('span.bossy', null, foePic(TP.bossOf(i), 34)),
+      open && h('span.stars', null, [1, 2, 3].map(n => svg(n <= best ? 'star' : 'star0'))),
+      h('span.name', null, lv.n),
+      !got && any && h('span.gift', null, gift.picks.map(g => h('span.q', { style: { '--tone': HUE[g] } }, petPic(TP.GROUPS[g].lead, 34, true), h('b', null, '?'))), gift.heroes.map(k => petPic(k, 34, true))));
+    return c;
+  }
+  function shake(el) { if (!calm.matches && el.animate) el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], 220); }
+
+  let petTab = 'pets', petGroup = 0; // group 4 is the heroes
+  const HUE = ['#ffa996', '#93daf0', '#ffd86b', '#b4e07f', '#cdb8f3'], SCENE = [0, 1, 3, 6, 2];
+  const xpTag = n => h('span.xp', null, h('i', null, 'XP'), num(n));
+  function showFoes() {
+    const wrap = h('.wrap'), max = f => Math.max(...Object.values(TP.FOES).filter(x => !x.boss).map(x => x[f]));
+    wrap.append(h('h2', null, 'Special foes'), h('p', null, 'Some foes ignore some attacks. Pick upgrade paths that get through.'), h('.foes', null, Object.entries(TP.TRAITS).map(([k, t]) => h('article.foe', null, traitPic(k), h('div', null, h('h3', null, t.n), h('p', null, t.d), h('small', null, `From level ${t.from}`))))), h('h2', null, 'Foes'));
+    wrap.append(h('.foes', null, Object.entries(TP.FOES).map(([k, f]) => {
+      const met = state.met.includes(k);
+      return h('article.foe' + (met ? '' : '.unmet'), null, foePic(k, 72), met
+        ? h('div', null, h('h3', null, f.n), h('p', null, f.d), h('.facts', null, meter('Health', f.hp / max('hp')), meter('Speed', f.spd / max('spd'))))
+        : h('div', null, h('h3', null, 'Not met yet'), h('p', null, `Shows up from level ${f.from}`)));
+    })));
+    mount(h('main.screen.scroll.pets', null, bar('Foes'), wrap));
+  }
+  function showPets() {
+    screen = 'pets';
+    if (petTab === 'foes') return showFoes();
+    const scene = h('canvas.scene', { 'aria-hidden': 'true' }), purse = h('span.purse', { 'aria-label': `${treats()} treats` }, svg('treat'), num(treats()));
+    const line = h('p.line', { 'aria-live': 'polite' }), cards = h('.crew', { role: 'tabpanel' }), dock = h('.dock', { role: 'tablist', 'aria-label': 'Groups' });
+    const turn = n => { petGroup = (petGroup + n + 5) % 5; paint(n); };
+    const names = [...TP.GROUPS.map(q => q.n), 'Heroes'], leads = [...TP.GROUPS.map(q => q.lead), 'captain'];
+    dock.append(...names.map((n, g) => h('button.badge', { role: 'tab', style: { '--tone': HUE[g] }, onclick: () => { const way = Math.sign(g - petGroup); petGroup = g; paint(way); } }, h('span.disc', null, petPic(leads[g], 58)), h('b', null, n))));
+    const card = k => {
+      const p = TP.def(k), hero = petGroup === 4, have = unlocked(k), pick = !hero && !have && picks(petGroup) > 0, sale = hero && forSale(k), can = sale && canHire(k), full = have && !hero && state.tree[k].every(t => t >= TP.TIERS), fresh = have && !hero && ready(k);
+      const foot = have ? hero ? h('span.foot', null, 'Ready') : h('span.foot' + (fresh ? '.good' : ''), null, full ? 'All learned' : xpTag(xpOf(k)))
+        : pick ? h('span.foot.good', null, 'Choose') : sale ? h('span.foot' + (can ? '.good' : ''), null, svg('treat'), num(p.treats)) : h('span.foot', null, svg('lock'), hero ? `Level ${p.u}` : nextPick(petGroup) ? `Level ${nextPick(petGroup)}` : 'Later');
+      const say = have ? hero ? 'On the team' : full ? 'Everything learned' : `${xpOf(k)} XP${fresh ? ', can learn something' : ''}` : pick ? 'You can choose this pet' : sale ? `For sale, ${p.treats} treats` : `Locked. Opens after level ${hero ? p.u : nextPick(petGroup)}`;
+      return h('button.crewcard' + (have ? '' : pick || can ? '.offer' : '.shut') + (fresh ? '.fresh' : ''), { 'aria-label': `${p.n}, ${p.breed}. ${say}`, onclick: () => { if (have && !hero) { skillPet = k; go('skills'); } else openPet(k); } }, h('b', null, hero ? NICK[k] || p.n : p.n), h('span.art', null, petPic(k, 132)), foot);
+    };
+    function paint(way) {
+      const hero = petGroup === 4, n = hero ? 0 : picks(petGroup), G = TP.GROUPS[petGroup], next = hero ? 0 : nextPick(petGroup);
+      cards.style.setProperty('--tone', HUE[petGroup]); cards.classList.toggle('many', hero); cards.setAttribute('aria-label', names[petGroup]);
+      cards.replaceChildren(...(hero ? Object.keys(TP.HEROES) : G.pets).map(card));
+      line.classList.toggle('good', n > 0);
+      line.replaceChildren(hero ? 'Beat their level, then buy them with treats' : n > 1 ? `Choose ${n} new ${G.one}s` : n ? `Choose a new ${G.one}` : !left(petGroup).length ? G.d : next ? `Your next ${G.one} pick comes after level ${next}` : G.d);
+      [...dock.children].forEach((b, g) => { b.setAttribute('aria-selected', String(g === petGroup)); b.classList.toggle('fresh', g < 4 ? picks(g) > 0 || TP.GROUPS[g].pets.some(ready) : Object.keys(TP.HEROES).some(canHire)); });
+      const w = Math.ceil(innerWidth / 2), hh = Math.ceil(innerHeight / 2); scene.width = w; scene.height = hh; const c = scene.getContext('2d'); c.scale(.5, .5); TP.paintBackdrop(c, w * 2, hh * 2, SCENE[petGroup]);
+      if (way && !calm.matches && cards.animate) cards.animate([{ transform: `translateX(${way * 40}px)`, opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'ease-out' });
+    }
+    const arrow = (n, label) => h('button.side' + (n > 0 ? '.nx' : ''), { 'aria-label': label, onclick: () => turn(n) }, svg('back'));
+    const stage = h('.crewstage', null, arrow(-1, 'Previous group'), h('.crewroll', null, cards), arrow(1, 'Next group'));
+    let x0 = null, y0 = 0; // a sideways swipe turns the page too
+    stage.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    stage.addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) turn(dx < 0 ? 1 : -1); }, { passive: true });
+    mount(h('main.screen.crewscreen', null, scene, bar('Pets', purse, btn('butter', 'Foes', () => { petTab = 'foes'; showPets(); })), line, stage, dock));
+    paint(0);
+  }
+  const meter = (n, v, text) => [h('span', null, n), h('.meter', null, h('i', { style: { width: clamp(v * 100, 6, 100) + '%' } })), h('span', null, text == null ? '' : String(text))];
+  function openPet(k) {
+    const p = TP.def(k), hero = TP.isHero(k);
+    const facts = [];
+    if (p.dmg) facts.push(meter('Damage', Math.sqrt(p.dmg / 62), p.dmg), meter('Speed', Math.sqrt(p.rate / 4.2), `${p.rate}/s`));
+    if (p.range) facts.push(meter('Range', Math.min(1, p.range / 4.6), p.range > 9 ? 'Everywhere' : p.range));
+    if (p.buff) facts.push(meter('Boost', p.buff * 2, `+${Math.round(p.buff * 100)}%`));
+    if (p.coin) facts.push(meter('Coins', .6, `${p.coin} every ${p.every} s`));
+    const g = TP.groupOf(k), have = unlocked(k), pick = !have && !hero && picks(g) > 0, sale = hero && forSale(k), short = sale ? p.treats - treats() : 0;
+    const face = h('.portrait', null, petPic(k, hero ? 104 : 124)), wear = i => { forms.forEach((b, n) => b.setAttribute('aria-pressed', String(n === i))); face.replaceChildren(petPic(k, 104, false, TP.heroForm(k, TP.HEROSKILLS[k][i].at))); };
+    const forms = hero ? TP.HEROSKILLS[k].map((q, i) => h('button', { 'aria-label': `Look at level ${q.at}`, 'aria-pressed': String(!i), onclick: () => wear(i) }, petPic(k, 52, false, TP.heroForm(k, q.at)), h('b', null, String(q.at)))) : [];
+    const d = dialog({ title: p.n, cls: 'petdlg' }, face, h('p.sub.center', null, `${p.breed}, ${hero ? 'free to place once' : `costs ${p.cost} coins`}`),
+      h('p.center', null, p.d),
+      hero && h('.forms', { role: 'group', 'aria-label': 'Looks by level' }, forms),
+      hero && h('ol.hskills', null, TP.HEROSKILLS[k].map(q => h('li', null, h('span.pic', null, skillPic(k, q, 40)), h('div', null, h('h3', null, q.n), h('p', null, q.d + (q.cd ? `. Every ${q.cd} seconds` : ''))), h('span.lv', { 'aria-label': `Level ${q.at}` }, `Lv ${q.at}`)))),
+      hero && h('p.sub.center', null, 'Heroes start each level at 1 and grow with every beaten foe.'),
+      h('.facts', null, facts),
+      p.dmg && !p.air && h('.note', null, 'Cannot hit flying foes.'),
+      p.ty && h('p.center', null, h('b', null, TP.TYPES[p.ty]), ' attack'),
+      pick && p.cost > 160 && currentLevel() < 12 && h('.note', null, 'Strong, but expensive. You can place fewer of these early on.'),
+      pick && h('.row', null, btn('go', `Choose ${p.n}`, () => { if (unlocked(k) || !picks(g)) return; state.pals = cleanPals([...state.pals, k]); joined(d, k); })),
+      sale && h('.row', null, (() => { const b = btn('go', ['Buy', svg('treat'), num(p.treats)], () => { if (!canHire(k)) return; state.hired = cleanHired([...state.hired, k]); joined(d, k); }); b.disabled = short > 0; return b; })()),
+      sale && short > 0 && h('p.sub.center', null, `${num(short)} more treats to go. Waves and new stars earn treats.`),
+      !have && !pick && !sale && h('p.sub.center', null, svg('lock', 'small'), hero ? `Beat level ${p.u} to ${p.treats ? 'find this hero in the shop' : 'meet this hero'}` : `You can choose again after level ${nextPick(g)}`));
+  }
+  function joined(d, k) {
+    const hero = TP.isHero(k), p = TP.def(k);
+    if (hero) state.hero = k; else if (state.team.length < 5) state.team.push(k);
+    persist(); sfx('unlock'); d.close(true); showPets(); say(`${p.n} joined the patrol`);
+    const e = dialog({ cls: 'center.petdlg', title: 'Welcome to the patrol' }, h('.joined', null, h('div', null, petPic(k, 110), h('b', null, p.n), hero ? 'New hero' : 'New ' + TP.GROUPS[TP.groupOf(k)].one)),
+      h('p.sub.center', null, hero ? `${NICK[k] || p.n} leads your next level.` : 'Bring them along to earn XP for their skills.'),
+      h('.col', null, btn('go', 'Next level', () => { e.close(true); go('map'); openPrep(currentLevel()); }), h('.stack', null, btn('', 'Stay here', () => e.close()))));
+  }
+
+  /* ---------- skills: both paths read from the first step at the top to the last, nothing hidden behind a tap ---------- */
+  let skillPet = null, skillWay = 0; // skillWay = path shown on narrow screens
+  const beats = e => [...new Set([...(e.see || e.shareSee ? ['sneaky'] : []), ...(e.hits || []), ...(e.shareHits || []), ...(e.any || e.shareAny ? ['metal', 'muffled', 'frosty', 'shiny'] : [])])];
+  function showSkills() {
+    screen = 'skills';
+    const mates = TP.GROUPS.flatMap(q => q.pets).filter(unlocked);
+    if (!mates.includes(skillPet)) skillPet = mates.find(ready) || 'mochi';
+    const scene = h('canvas.scene', { 'aria-hidden': 'true' }), page = h('.skillpage');
+    const bestWay = () => { const t = state.tree[skillPet], can = p => t[p] < TP.TIERS && TP.skillXP(t[p]) <= xpOf(skillPet); return can(0) !== can(1) ? (can(0) ? 0 : 1) : t[1] > t[0] && t[1] < TP.TIERS || t[0] === TP.TIERS ? 1 : 0; };
+    const turn = n => { skillPet = mates[(mates.indexOf(skillPet) + n + mates.length) % mates.length]; skillWay = bestWay(); shown = null; paint(); page.scrollTop = 0; if (!calm.matches && page.animate) page.animate([{ transform: `translateX(${n * 40}px)`, opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'ease-out' }); };
+    function step(k, p, i) {
+      const u = TP.SKILLS[k][p].t[i], at = state.tree[k][p], has = i < at, now = i === at, cost = TP.skillXP(i), have = xpOf(k), can = now && have >= cost, tr = beats(u.e);
+      return h('li.step' + (has ? '.has' : now ? '.now' : '.far') + (can ? '.can' : ''), null,
+        h('button.knob', { 'aria-label': `See ${TP.def(k).n} with ${u.n}`, onclick: () => { skillWay = p; shown = lookAt(k, p, i + 1); mark(); page.scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); }, 'data-look': lookAt(k, p, i + 1) }, petPic(k, 54, false, lookAt(k, p, i + 1)), has && svg('tick', 'tick')),
+        h('div.what', null, h('h3', null, u.n), h('p', null, u.d, tr.length > 0 && h('span.gets', { role: 'img', 'aria-label': 'Works on ' + tr.map(t => TP.TRAITS[t].n.toLowerCase()).join(', ') + ' foes' }, tr.map(traitPic)))),
+        has ? h('span.state.paid', { role: 'img', 'aria-label': `Learned. Costs ${TP.skillCoins(k, p, i)} coins in a level` }, h('span', null, svg('coin'), String(TP.skillCoins(k, p, i))), h('small', null, 'in a level'))
+          : can ? btn('go', ['Learn', xpTag(cost)], () => learn(k, p, i), { 'aria-label': `Learn ${u.n} for ${cost} XP` })
+          : now ? h('span.need', { role: 'img', 'aria-label': `${have} of ${cost} XP` }, h('b', null, `${num(have)} / ${num(cost)}`), h('.meter', null, h('i', { style: { width: clamp(have / cost * 100, 4, 100) + '%' } })), h('small', null, 'XP'))
+          : h('span.state', { 'aria-label': `Needs ${cost} XP and the step before` }, svg('lock'), xpTag(cost)));
+    }
+    function learn(k, p, i) {
+      if (state.tree[k][p] !== i || TP.skillXP(i) > xpOf(k)) return;
+      state.tree[k][p]++; persist(); sfx('unlock'); say(`${TP.def(k).n} learned ${TP.SKILLS[k][p].t[i].n}`); skillWay = p; shown = lookAt(k, p, i + 1);
+      const y = page.scrollTop; paint(); page.scrollTop = y;
+      const way = page.querySelectorAll('.way')[p], el = way.querySelectorAll('.step')[i], nx = way.querySelector('.step .btn') || page.querySelector('.waytabs [aria-selected=true]');
+      if (nx && nx.offsetParent) nx.focus({ preventScroll: true });
+      if (!calm.matches && el.animate) el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }, { transform: 'scale(1)' }], 300);
+    }
+    const pips = n => h('span.pips', { role: 'img', 'aria-label': `${n} of ${TP.TIERS} learned` }, [0, 1, 2, 3].map(q => h('i' + (q < n ? '.on' : ''))));
+    function paint() {
+      const k = skillPet, d = TP.def(k), t = state.tree[k], P = TP.SKILLS[k], g = TP.groupOf(k), can = p => t[p] < TP.TIERS && TP.skillXP(t[p]) <= xpOf(k);
+      const arrow = (n, label) => mates.length > 1 && h('button.side' + (n > 0 ? '.nx' : ''), { 'aria-label': label, onclick: () => turn(n) }, svg('back'));
+      const tabs = P.map((path, p) => h('button.p' + p + (can(p) && p !== skillWay ? '.fresh' : ''), { role: 'tab', 'aria-selected': String(p === skillWay), onclick: () => { skillWay = p; shown = null; paint(); page.querySelector('.waytabs [aria-selected=true]').focus({ preventScroll: true }); } }, h('b', null, path.n), pips(t[p])));
+      page.replaceChildren(
+        h('.whois', { style: { '--tone': HUE[g] } }, arrow(-1, 'Previous pet'), h('button.face', { 'aria-label': `About ${d.n}`, onclick: () => openPet(k) }, stage, h('span.info', null, 'i')),
+          h('.about', null, h('h2', null, d.n), h('p', null, d.ty ? TP.TYPES[d.ty] + ' attack' : 'Helps the others'), h('span.purse', { role: 'img', 'aria-label': `${xpOf(k)} XP to spend` }, xpTag(xpOf(k)))), arrow(1, 'Next pet')),
+        h('.waybox', null, h('.waytabs', { role: 'tablist', 'aria-label': 'Paths' }, tabs),
+          P.map((path, p) => h('section.way.p' + p + (p === skillWay ? '.on' : ''), { 'aria-label': path.n }, h('h2', null, path.n, pips(t[p])), h('ol', null, path.t.map((u, i) => step(k, p, i)))))),
+        h('p.line', null, 'Learn both. Each pet you place uses one path.'));
+      if (!shown) shown = lookAt(k, skillWay, t[skillWay]);
+      mark();
+      const w = Math.ceil(innerWidth / 2), hh = Math.ceil(innerHeight / 2); scene.width = w; scene.height = hh; const c = scene.getContext('2d'); c.scale(.5, .5); TP.paintBackdrop(c, w * 2, hh * 2, SCENE[g]);
+    }
+    // the big picture shows the chosen look and swings its weapon now and then
+    let shown = null, seen = null, t0 = 0;
+    const stage = h('canvas', { width: 300, height: 300, 'aria-hidden': 'true' }), pen = stage.getContext('2d');
+    function mark() { for (const b of page.querySelectorAll('.knob')) b.classList.toggle('on', b.dataset.look === shown); t0 = 0; seen = null; }
+    function show(now) {
+      if (!page.isConnected) return;
+      if (!t0) t0 = now;
+      const t = (now - t0) / 1000, key = skillPet + shown, still = calm.matches;
+      if (!still || seen !== key) { seen = key; pen.clearRect(0, 0, 300, 300); TP.drawPet(pen, skillPet, 146, 160, 236, { t, atk: still ? 0 : Math.max(0, 1 - ((t + 1.3) % 1.6) * 3), lv: 1, still, v: shown || '' }); }
+      requestAnimationFrame(show);
+    }
+    let x0 = null, y0 = 0;
+    page.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    page.addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (mates.length > 1 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) turn(dx < 0 ? 1 : -1); }, { passive: true });
+    skillWay = bestWay();
+    mount(h('main.screen.crewscreen.skills', null, scene, bar('Skills', from.skills !== 'pets' && btn('butter', 'Pets', () => go('pets'))), page));
+    paint(); requestAnimationFrame(show);
+  }
+
+  /* ---------- prep ---------- */
+  function fillTeam(want) {
+    const team = cleanTeam(want).filter(unlocked);
+    for (const k of PREF) if (team.length < 5 && unlocked(k) && !team.includes(k)) team.push(k);
+    return team;
+  }
+  function levelFoes(level) {
+    const set = new Set();
+    for (let w = 0; w < TP.LEVELS[level].waves; w++) for (const f of TP.waveInfo(level, w)) set.add(f.k);
+    return [...set];
+  }
+  function levelTraits(level) {
+    const set = new Set();
+    for (let w = 0; w < TP.LEVELS[level].waves; w++) for (const f of TP.waveInfo(level, w)) f.tr.forEach(t => set.add(t));
+    return Object.keys(TP.TRAITS).filter(t => set.has(t));
+  }
+  function openPrep(level) {
+    const traits = levelTraits(level), plan = h('.plan'), chips = h('.chips', { 'aria-label': 'Special foes in this level' });
+    let diff = state.diff, team = fillTeam(state.team), hero = unlocked(state.hero) ? state.hero : 'captain';
+    const about = h('p.sub'), heat = h('.heat', { role: 'img' }), best = h('.best'), count = h('span'), run = savedRun();
+    const seg = h('.seg', { role: 'radiogroup', 'aria-label': 'Difficulty' }, TP.DIFF.map((d, i) => h('button', { role: 'radio', onclick: () => { diff = i; paint(); } }, d.n)));
+    const pick = (k, role) => h('button.pick', { role, 'data-k': k, onclick: () => {
+      if (role) hero = k;
+      else if (team.includes(k)) team = team.filter(x => x !== k);
+      else if (team.length < 5) team.push(k);
+      else { shake(count); say('Your team is full. Tap a pet to leave it home.'); }
+      paint();
+    } }, petPic(k, 46), h('span', null, TP.def(k).n), svg('tick', 'tick'));
+    const heroes = h('.picks.heroes', { role: 'radiogroup', 'aria-label': 'Hero' }, Object.keys(TP.HEROES).filter(unlocked).map(k => pick(k, 'radio')));
+    const pets = h('.picks', { role: 'group', 'aria-label': 'Pets' }, Object.keys(TP.PETS).filter(unlocked).map(k => pick(k)));
+    const start = btn('go', 'Start', () => { state.team = team; state.hero = hero; state.diff = diff; d.close(true); startLevel(level, diff); });
+    function paint() {
+      [...seg.children].forEach((b, i) => b.setAttribute('aria-checked', String(i === diff)));
+      about.textContent = `${TP.DIFF[diff].d} ${TP.DIFF[diff].lives} hearts.`;
+      const hot = TP.challenge(level, diff); heat.setAttribute('aria-label', `Challenge ${hot} of 10`);
+      heat.replaceChildren(h('b', null, 'Challenge'), h('span.beads', null, Array.from({ length: 10 }, (_, i) => h('i' + (i < hot ? hot > 7 ? '.on.hot' : hot > 4 ? '.on.warm' : '.on' : '')))), h('b', null, `${hot}/10`));
+      best.replaceChildren('Your best', starRow(starsOf(level, diff)));
+      for (const b of heroes.children) b.setAttribute('aria-checked', String(b.dataset.k === hero));
+      for (const b of pets.children) b.setAttribute('aria-pressed', String(team.includes(b.dataset.k)));
+      count.textContent = `${team.length} of 5`;
+      start.disabled = !team.length;
+      chips.replaceChildren(...traits.map(t => { const sure = team.some(k => TP.counters(k, t, state.tree[k]));
+        return h('span.chip' + (sure ? '' : '.bad'), { title: sure ? 'Your team can handle these' : 'Nobody on this team can handle these yet' }, traitPic(t), TP.TRAITS[t].n, sure && svg('tick')); }));
+      plan.replaceChildren(...traits.map(t => {
+        const who = team.filter(k => TP.counters(k, t, state.tree[k])), sure = who.length > 0;
+        return h('.trow' + (sure ? '' : '.bad'), null, traitPic(t), h('div', null, h('b', null, TP.TRAITS[t].n), h('span', null, sure ? TP.TRAITS[t].d : t === 'sneaky' ? 'Nobody on this team can spot them yet' : 'Nobody on this team gets through yet')), h('span.who', { role: 'img', 'aria-label': who.map(k => TP.def(k).n).join(', ') }, who.slice(0, 3).map(k => petPic(k, 30))));
+      }));
+    }
+    paint();
+    const d = dialog({ title: TP.LEVELS[level].n, cls: 'wide.prep' }, seg, about, heat, best, chips,
+      h('h3', null, 'Hero'), heroes, h('h3', null, 'Pets', count), pets,
+      h('h3', null, 'Foes in this level', h('span', null, `${TP.LEVELS[level].waves} waves`)),
+      h('.foerow', null, levelFoes(level).map(k => h('span', { role: 'img', 'aria-label': TP.FOES[k].n, title: TP.FOES[k].n }, foePic(k, 38)))),
+      traits.length > 0 && h('h3', null, 'Plan for these', btn('link', 'Skill trees', () => { d.close(true); state.team = team; persist(); go('skills'); })), plan,
+      run && h('.note', null, `Starting here replaces your saved game on level ${run.level + 1}.`),
+      h('.row', null, run && run.level === level && btn('butter', 'Continue saved', () => { d.close(true); resume(run); }), start));
+  }
+
+  /* ---------- game ---------- */
+  function startLevel(level, diff) {
+    level = clamp(level | 0, 0, LAST); diff = isInt(diff, 0, 2) ? diff : state.diff;
+    const team = fillTeam(state.team).filter((k, i, a) => state.team.includes(k) || a.length < 1);
+    if (!team.length) team.push('mochi');
+    const hero = unlocked(state.hero) ? state.hero : 'captain';
+    enterGame(TP.newGame({ level, diff, team, hero, own: state.tree, auto: true }));
+  }
+  function resume(run) {
+    try {
+      enterGame(TP.newGame({ level: run.level, diff: run.diff, team: run.team, hero: run.hero, run: run.data, own: state.tree, auto: true }));
+    } catch (e) { state.run = null; persist(); go('map'); }
+  }
+  function keepRun() {
+    if (!game || game.g.over) return;
+    const g = game.g;
+    state.run = { level: g.level, diff: g.diff, team: [...g.team], hero: g.hero, data: TP.saveRun(g) };
+    persist();
+  }
+  function leaveGame(drop) {
+    if (!game) return;
+    if (!drop) keepRun();
+    window.removeEventListener('resize', game.paintBack); game.B.destroy(); game = null;
+  }
+
+  function enterGame(g) {
+    leaveGame(true); closeAll(); screen = 'game';
+    const S = game = { g, sel: null, picked: null, sig: '', traySig: '', acc: 0, was: false, treats: 0, xp: {}, told: new Set(), ended: 0, toastT: 0, u: {} }, u = S.u;
+    const world = TP.WORLDS[TP.LEVELS[g.level].w];
+    const cv = h('canvas', { tabindex: '0', role: 'application', 'aria-label': 'Game board. Use the arrow keys to move and Enter to place or pick a pet.' });
+    u.lives = h('span'); u.coins = h('span'); u.wave = h('b');
+    const bosses = []; for (let w = 0; w < g.waves; w++) if (TP.waveInfo(g.level, w).some(f => TP.FOES[f.k].boss)) bosses.push(w);
+    u.trail = h('i.trail', { 'aria-hidden': 'true' }, h('i.done'), bosses.map(w => h('i.boss', { style: { left: `${(w + .5) / g.waves * 100}%` } })), h('i.me', null, svg('paw')));
+    u.pLives = h('.pill.lives', { title: 'Hearts' }, svg('heart'), h('span.sr', null, 'Hearts'), u.lives);
+    u.pCoins = h('.pill.coins', { title: 'Coins' }, svg('coin'), h('span.sr', null, 'Coins'), u.coins);
+    u.speed = btn('ico', '', () => { state.speed = state.speed % 3 + 1; persist(); S.sig = ''; });
+    u.next = h('.next');
+    u.start = btn('go', '', callWave); u.up = h('.upslot', { hidden: true });
+    const ab = TP.HEROES[g.hero];
+    u.sec = h('span.sec', { 'aria-hidden': 'true' });
+    u.ab = h('button.ab', { onclick: () => useAbility(), title: `${ab.abn}. ${ab.abd}`, 'aria-label': ab.abn }, svg(ab.ab), h('em', { 'aria-hidden': 'true' }, ab.abn), u.sec);
+    const q2 = TP.HEROSKILLS[g.hero][2]; u.sec2 = h('span.sec');
+    u.ab2 = h('button.ab.two', { hidden: true, onclick: () => useAbility(true), title: `${q2.n}. ${q2.d}`, 'aria-label': q2.n }, TP.artPic(TP.POWERART[g.hero], 34), h('em', { 'aria-hidden': 'true' }, q2.n), u.sec2);
+    u.tray = h('.tray'); u.toast = h('.toast', { hidden: true, role: 'status' });
+    u.hint = h('.hint', { hidden: true }, u.hintText = h('span', { role: 'status' }), h('button', { 'aria-label': 'Hide hints', onclick: () => { state.hints = true; persist(); S.sig = ''; } }, svg('close')));
+    u.board = h('.board', null, cv, u.toast); u.tip = h('.tip', { hidden: true, 'aria-hidden': 'true' });
+    const back = h('canvas.backdrop', { 'aria-hidden': 'true' });
+    mount(h('main.screen.game', { style: { '--sky': world.sky, '--road': world.path, '--edge2': world.edge } }, back, h('.play', null,
+      h('.hud', null, u.pLives, u.pCoins, h('.pill.wave', null, h('span.count', null, h('span.word', null, 'Wave '), u.wave), u.trail), u.speed, icoBtn('pause', 'Pause', openPause)),
+      h('.where', null, h('h1', null, TP.LEVELS[g.level].n), `${world.n}, level ${g.level + 1}, ${TP.DIFF[g.diff].n}`),
+      u.board, u.row = h('.waverow', null, u.next, u.start, u.ab, u.ab2), h('.shelf', null, u.tray, u.tip), u.up)));
+    S.paintBack = () => {
+      const w = back.clientWidth, hh = back.clientHeight, d = Math.min(2, window.devicePixelRatio || 1);
+      if (!w || !hh || S.backAt === w + 'x' + hh + d) return;
+      S.backAt = w + 'x' + hh + d; back.width = Math.round(w * d); back.height = Math.round(hh * d);
+      const c = back.getContext('2d'); c.scale(d, d); TP.paintBackdrop(c, w, hh, TP.LEVELS[g.level].w);
+    };
+    S.paintBack(); window.addEventListener('resize', S.paintBack);
+    S.cards = [g.hero, ...g.team].map((k, i) => makeCard(S, k, i));
+    S.B = TP.mountBoard(cv, {
+      onPlace(k, c, r) {
+        if (game !== S) return;
+        const there = () => g.pets.find(p => p.c === c && p.r === r);
+        if (!there() && !TP.place(g, k, c, r)) return;
+        say(`${TP.def(k).n} is on patrol`);
+        select(null); keepRun(); S.sig = '';
+      },
+      onPick(p) { if (game === S) { S.picked = p || null; if (S.sel) { S.sel = null; S.B.select(null); if (p) S.picked = p; } S.sig = S.traySig = ''; } },
+      onBadPlace(why) { if (game === S) toast(badPlace(why, S)); },
+    });
+    S.B.setGame(g);
+    keepRun(); paintGame();
+  }
+  function badPlace(why, S) {
+    const w = String(why || '');
+    if (/coin/i.test(w)) return 'Not enough coins yet';
+    if (/hero|once/i.test(w)) return 'Your hero is already on patrol';
+    if (/path/i.test(w)) return 'Keep the path clear';
+    if (/pet|taken|occup/i.test(w)) return 'Someone is already sitting there';
+    if (/ /.test(w)) return w;
+    return 'Pick an empty spot next to the path';
+  }
+  function toast(t, sec) { if (!game) return; const e = game.u.toast; e.textContent = t; e.hidden = false; game.toastT = sec || 1.8; }
+
+  const heroOut = g => g.pets.some(p => p.k === g.hero);
+  const price = k => TP.isHero(k) ? 0 : TP.def(k).cost;
+  function select(k) { if (!game) return; if (k && game.picked) { game.B.deselect(); game.picked = null; } game.sel = k; game.B.select(k); game.sig = game.traySig = ''; }
+  function tapCard(k) {
+    const g = game.g;
+    if (TP.isHero(k) && heroOut(g)) return toast(`${TP.def(k).n} is already on patrol`);
+    if (price(k) > g.coins) { sfx('tap'); return toast(`${TP.def(k).n} needs ${Math.ceil(price(k) - g.coins)} more coins`); }
+    sfx('tap'); select(game.sel === k ? null : k);
+  }
+  const NICK = { captain: 'Captain', bark: 'Sir Bark', shadow: 'Shadow', queen: 'Queen', sue: 'Sue', miso: 'Miso', puff: 'Puff' };
+  function makeCard(S, k, i) {
+    const p = TP.def(k), cost = h('span.cost');
+    const el = h('button.card' + (TP.isHero(k) ? '.hero' : ''), { 'aria-label': `${p.n}, ${TP.isHero(k) ? 'hero' : p.cost + ' coins'}. ${p.d}`, 'aria-keyshortcuts': String(i + 1), style: { '--tone': TONE[p.ty || 'none'] } }, h('span.face', null, petPic(k, 42)), h('span.nm', null, NICK[k] || p.n), cost);
+    let down = null, dragged = false;
+    el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { S.u.tip.replaceChildren(h('b', null, p.n), p.d); S.u.tip.hidden = false; } });
+    el.addEventListener('pointerleave', () => { S.u.tip.hidden = true; });
+    el.addEventListener('pointerdown', e => { S.u.tip.hidden = true; down = { x: e.clientX, y: e.clientY, id: e.pointerId }; dragged = false; try { el.setPointerCapture(e.pointerId); } catch (err) { /* fast drags still work on touch */ } });
+    el.addEventListener('pointermove', e => {
+      if (!down || dragged || e.pointerId !== down.id || Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8) return;
+      dragged = true;
+      if ((TP.isHero(k) && heroOut(S.g)) || price(k) > S.g.coins) return tapCard(k);
+      if (el.hasPointerCapture && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+      select(null); S.B.dragFrom(k, e); S.sel = k; S.sig = '';
+    });
+    for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { down = null; });
+    el.addEventListener('click', e => { if (e.detail) el.blur(); if (dragged && e.detail) { dragged = false; return; } tapCard(k); });
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    return { k, el, cost };
+  }
+
+  // waves come by themselves; the button only calls the next one early
+  function callWave() { const S = game; if (S && !S.g.active && !S.g.over && (S.g.pets.length || S.g.wave)) { S.g.next = 0; } }
+  function waveBegan(S) {
+    const g = S.g, kinds = TP.waveInfo(g.level, g.wave).map(f => f.k);
+    for (const k of kinds) for (const q of TP.FOES[k].kids || []) if (!kinds.includes(q)) kinds.push(q);
+    state.met = cleanMet([...state.met, ...kinds]); S.sig = '';
+    if (g.level === 0) state.hints = true;
+    persist(); say(`Wave ${g.wave + 1} started`);
+    const fresh = TP.waveInfo(g.level, g.wave).flatMap(f => f.tr).find(t => !S.told.has(t));
+    if (fresh) { S.told.add(fresh); toast(`${TP.TRAITS[fresh].n} foes! ${{ sneaky: 'Someone must spot them', metal: 'Thrown things and scents bounce off', muffled: 'They cannot hear barks', frosty: 'Snow and water do nothing', shiny: 'Lasers and sparks bounce off' }[fresh]}`, 4); }
+  }
+  function useAbility(second) {
+    const S = game; if (!S) return;
+    const g = S.g;
+    if (TP.useAbility(g, second)) { S.sig = ''; return; }
+    toast(!heroOut(g) ? `Place ${TP.def(g.hero).n} first` : (second ? g.ab2 : g.ab) > 0 ? `Ready in ${Math.ceil(second ? g.ab2 : g.ab)} seconds of wave time` : g.active ? 'No foes to hit yet' : 'Use this during a wave');
+  }
+
+  function closePicked() { if (!game) return; game.B.deselect(); game.picked = null; game.sig = game.traySig = ''; }
+  // the face or thing that stands for a hero skill
+  const skillPic = (k, q, px) => (q.act === 0 ? svg(TP.HEROES[k].ab) : q.act ? TP.artPic(TP.POWERART[k], px) : q.top ? petPic(k, px, false, TP.heroForm(k, 10)) : petPic(q.pic, px));
+  function paintHeroBar(S) { // xp moves with every beaten foe, so only these two bits are touched
+    const X = TP.HEROLV.xp, hl = TP.heroLevel(S.g.hxp), a = X[hl - 1], z = X[hl];
+    S.bar.fill.style.width = (z ? clamp((S.g.hxp - a) / (z - a) * 100, 3, 100) : 100) + '%'; setText(S.bar.text, z ? `${Math.floor(S.g.hxp - a)} / ${z - a} XP` : 'Top level');
+  }
+  const MODE = { first: 'First', last: 'Last', strong: 'Strong', close: 'Close' };
+  function upgradePanel(S, p) {
+    const g = S.g, d = TP.def(p.k), hero = TP.isHero(p.k), worth = TP.sellValue(p);
+    const redo = () => { keepRun(); S.sig = S.traySig = ''; };
+    const head = h('.id', null, petPic(p.k, 36, false, p.v), h('b', null, hero ? NICK[p.k] || d.n : d.n),
+      d.dmg && d.kind !== 'pulse' && h('button.mini', { 'aria-label': `Target ${MODE[p.mode]}. Tap to change`, onclick: () => { p.mode = TP.MODES[(TP.MODES.indexOf(p.mode) + 1) % TP.MODES.length]; redo(); } }, svg('range', 'aim'), MODE[p.mode]),
+      h('button.mini', { 'aria-label': hero ? `Pick up ${d.n}` : `Sell for ${worth} coins`, onclick: () => { TP.sell(g, p); closePicked(); keepRun(); } }, hero ? 'Move' : 'Sell', !hero && [svg('coin'), String(worth)]),
+      h('button.x', { 'aria-label': 'Close', onclick: closePicked }, svg('close')));
+    if (hero) {
+      const Q = TP.HEROSKILLS[p.k], line = h('p.says', { 'aria-live': 'polite' }), chips = Q.map((q, i) => h('button.hsk' + (p.hl >= q.at ? '.on' : ''), { 'aria-label': `${q.n}, level ${q.at}`, onclick: () => tell(i) }, skillPic(p.k, q, 34), h('i', null, p.hl >= q.at ? svg('tick') : String(q.at))));
+      const tell = i => { S.chip = i; chips.forEach((c, n) => c.setAttribute('aria-pressed', String(n === i))); line.replaceChildren(h('b', null, Q[i].n + (p.hl >= Q[i].at ? '. ' : `, level ${Q[i].at}. `)), Q[i].d); };
+      const next = Q.findIndex(q => q.at > p.hl); S.bar = { fill: h('i'), text: h('span'), hl: p.hl };
+      tell(S.chip === undefined || S.chipHl !== p.hl ? (next < 0 ? 4 : next) : S.chip); S.chipHl = p.hl;
+      return h('.up.heroup', { role: 'group', 'aria-label': d.n }, head, h('.lvl', null, h('b', null, `Level ${p.hl}`), h('.meter', null, S.bar.fill), S.bar.text), h('.hsks', null, chips), line);
+    }
+    return h('.up', { role: 'group', 'aria-label': d.n }, head, h('.paths' + (p.up[0] || p.up[1] ? '' : '.choose'), null, TP.SKILLS[p.k].map((P, i) => {
+      const n = p.up[i], is = TP.pathState(g, p, i), u = P.t[Math.min(n, 3)], cost = is === 'ok' ? TP.upgradeCost(g, p, i) : null;
+      const top = h('.lane', null, h('span', null, P.n), h('span.pips', { role: 'img', 'aria-label': `${n} of 4` }, [0, 1, 2, 3].map(q => h('i' + (q < n ? '.on' : '')))));
+      const look = lookAt(p.k, i, is === 'max' ? 4 : n + 1);
+      return h('button.path.p' + i + '.' + is, { 'data-cost': cost, 'aria-disabled': is === 'ok' || (is === 'learn' && TP.skillXP(n) <= xpOf(p.k)) ? null : 'true', onclick: () => {
+        if (is === 'learn') { // enough xp: learn it on the spot, the coins come next
+          const need = TP.skillXP(n) - xpOf(p.k);
+          if (state.tree[p.k][i] !== n || need > 0) return toast(`${num(Math.max(0, need))} more XP to learn ${u.n}`, 2.5);
+          state.tree[p.k][i]++; persist(); sfx('unlock'); toast(`${d.n} learned ${u.n}`, 2); S.sig = S.traySig = ''; return;
+        }
+        if (is === 'closed') return toast('This pet already picked its path', 2.5);
+        if (is !== 'ok') return;
+        if (TP.upgrade(g, p, i)) { say(`${d.n}: ${u.n}`); redo(); } else toast(`Needs ${Math.ceil(cost - g.coins)} more coins`);
+      } }, top, is !== 'closed' && h('span.wear', null, petPic(p.k, 64, false, look)), h('b', null, is === 'max' ? 'Fully grown' : is === 'closed' ? 'Path closed' : u.n), h('span.what', null, is === 'max' ? u.n : is === 'closed' ? 'The other path was chosen' : u.d),
+        is === 'ok' ? h('span.cost', null, svg('coin'), String(cost)) : is === 'learn' ? h('span.cost' + (TP.skillXP(n) <= xpOf(p.k) ? '.good' : ''), null, TP.skillXP(n) <= xpOf(p.k) ? 'Learn' : null, xpTag(TP.skillXP(n))) : null);
+    })));
+  }
+
+  function hintFor(g) {
+    if (state.hints || g.level !== 0 || g.wave > 0 || g.active || beaten(0)) return null;
+    if (!heroOut(g)) return { t: `Drag ${TP.def(g.hero).n} to a spot next to the path`, k: g.hero };
+    if (g.pets.length < 2) return { t: `Now add ${TP.def(g.team[0]).n} near a corner`, k: g.team[0] };
+    return { t: 'All set! Waves come by themselves. Tap a pet to upgrade it', k: 'start' };
+  }
+  function setText(el, v) { v = String(v); if (el.textContent !== v) { const had = el.textContent !== ''; el.textContent = v; return had; } return false; }
+  function bump(el) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+
+  // cheap per frame check; the DOM is touched only when the signature changes
+  function paintGame() {
+    const S = game, g = S.g, u = S.u, d = TP.HEROES[g.hero];
+    const cool = g.ab > 0 ? Math.ceil(g.ab) : 0, out = heroOut(g), set = g.pets.length > 0 || g.wave > 0, left = Math.max(0, Math.ceil(g.next));
+    if (g.ab > 0) u.ab.style.setProperty('--cd', Math.round(g.ab / d.cd * 100)); else if (S.cooled) u.ab.style.setProperty('--cd', 0);
+    S.cooled = g.ab > 0;
+    const Q = TP.HEROSKILLS[g.hero], man = g.pets.find(p => p.k === g.hero), hl = man ? man.hl : 0, cool2 = g.ab2 > 0 ? Math.ceil(g.ab2) : 0;
+    if (g.ab2 > 0) u.ab2.style.setProperty('--cd', Math.round(g.ab2 / Q[2].cd * 100)); else if (S.cooled2) u.ab2.style.setProperty('--cd', 0);
+    S.cooled2 = g.ab2 > 0;
+    if (S.hl !== hl) { // a new level: tell which skill came with it
+      const got = S.hl && hl > S.hl ? Q.filter(q => q.at > S.hl && q.at <= hl).pop() : null; if (hl) S.hl = hl;
+      if (got) { toast(`New skill: ${got.n}. ${got.d}`, 3.4); say(`${d.n} is level ${hl}. ${got.n}. ${got.d}`); }
+      if (S.picked && S.picked === man) S.traySig = '';
+      S.sig = '';
+    }
+    if (S.picked && S.picked === man && S.bar) paintHeroBar(S);
+    const sig = [g.coins | 0, g.lives, g.wave, g.active, g.over, g.pets.length, S.sel, S.picked && S.picked.id + '.' + S.picked.up + S.picked.mode, cool, cool2, hl, left, set, g.active ? g.foes.length + g.queue.length - g.qi : 0, state.speed, state.hints].join('|');
+    if (sig === S.sig) return;
+    S.sig = sig;
+    if (setText(u.lives, Math.max(0, g.lives))) bump(u.pLives);
+    setText(u.coins, Math.floor(g.coins));
+    const nowWave = Math.min(g.waves, g.wave + 1);
+    setText(u.wave, `${nowWave}/${g.waves}`);
+    u.trail.style.setProperty('--at', (g.wave + (g.active ? .5 : 0)) / g.waves * 100 + '%');
+    u.pLives.classList.toggle('low', g.lives <= g.maxLives * .3);
+    setText(u.speed, state.speed + 'x'); u.speed.setAttribute('aria-label', `Speed ${state.speed}x`);
+    u.speed.classList.toggle('butter', state.speed > 1);
+    // preview
+    const w = g.active ? g.wave + 1 : g.wave, ns = w + '';
+    if (S.nextSig !== ns) {
+      S.nextSig = ns;
+      if (w >= g.waves) u.next.replaceChildren(h('span.lbl', null, 'Last wave, hold on'));
+      u.row.classList.toggle('many', TP.waveInfo(g.level, w).length > 3);
+      if (w < g.waves) u.next.replaceChildren(h('span.lbl', null, 'Next'), ...TP.waveInfo(g.level, w).map(f => h('div', { title: [...f.tr.map(t => TP.TRAITS[t].n), TP.FOES[f.k].n].join(' '), role: 'img', 'aria-label': `${f.n} ${f.tr.join(' ')} ${TP.FOES[f.k].n}` }, foePic(f.k, 28), h('i.n', null, String(f.n)), f.tr.length > 0 && h('span.tb', null, f.tr.map(traitPic)))));
+    }
+    const togo = g.active ? g.foes.length + g.queue.length - g.qi : 0;
+    u.start.classList.toggle('busy', g.active);
+    setText(u.start, g.active ? `${togo} to go` : set ? `Next in ${left}` : 'Place a pet');
+    u.start.disabled = !!(g.active || g.over || !set); u.start.title = 'Tap to call the wave now';
+    // ability
+    const ready = out && g.active && !cool;
+    u.ab.classList.toggle('ready', ready); u.ab.classList.toggle('cool', cool > 0); u.ab.classList.toggle('off', !out || (!g.active && !cool));
+    u.ab.setAttribute('aria-disabled', String(!ready)); setText(u.sec, cool || '');
+    const on2 = hl >= Q[2].at, ready2 = on2 && g.active && !cool2;
+    if (u.ab2.hidden === on2) { u.ab2.hidden = !on2; u.row.classList.toggle('both', on2); if (on2) bump(u.ab2); }
+    u.ab2.classList.toggle('ready', ready2); u.ab2.classList.toggle('cool', cool2 > 0); u.ab2.classList.toggle('off', !on2 || (!g.active && !cool2)); u.ab2.setAttribute('aria-disabled', String(!ready2)); setText(u.sec2, cool2 || '');
+    // hints
+    const hint = hintFor(g);
+    u.tray.classList.toggle('hinting', !!hint); u.hint.hidden = !hint; if (hint) setText(u.hintText, hint.t);
+    u.start.classList.toggle('point', !!hint && hint.k === 'start');
+    // tray
+    if (S.picked && !g.pets.includes(S.picked)) S.picked = null;
+    const ts = S.picked ? `p${S.picked.id}.${S.picked.up}.${S.picked.mode}` : 'cards';
+    if (S.traySig !== ts) {
+      S.traySig = ts;
+      u.up.hidden = !S.picked; u.up.parentNode.classList.toggle('picking', !!S.picked);
+      if (S.picked) { u.up.replaceChildren(upgradePanel(S, S.picked)); if (S.picked.hl) paintHeroBar(S); } else u.tray.replaceChildren(h('.cards', null, S.cards.map(c => c.el), Array.from({ length: Math.max(0, 6 - S.cards.length) }, () => h('span.slot', { 'aria-hidden': 'true' }, svg('paw'))), u.hint));
+    }
+    if (S.picked) {
+      for (const b of u.up.querySelectorAll('[data-cost]')) b.classList.toggle('poor', +b.dataset.cost > g.coins);
+    } else for (const c of S.cards) {
+      const hero = TP.isHero(c.k), poor = hero ? out : price(c.k) > g.coins;
+      const label = hero ? (out ? 'Out' : 'Free') : String(price(c.k));
+      if (c.label !== label) { c.label = label; c.cost.replaceChildren(...(hero ? [h('span.word', null, label)] : [svg('coin'), label])); }
+      c.el.style.setProperty('--have', hero ? 100 : Math.min(100, Math.floor(g.coins / price(c.k) * 100)));
+      c.el.classList.toggle('out', hero && out); c.el.classList.toggle('poor', poor); c.el.classList.toggle('sel', S.sel === c.k);
+      c.el.setAttribute('aria-pressed', String(S.sel === c.k));
+      c.el.classList.toggle('point', !!hint && hint.k === c.k && S.sel !== c.k);
+    }
+  }
+
+  function tickGame(dt) {
+    const S = game, g = S.g, paused = dialogs.length > 0 && !S.ended;
+    if (paused) { S.B.draw(0); return; }
+    if (!dialogs.length || S.ended) {
+      const wasActive = g.active;
+      S.acc = Math.min(S.acc + dt * state.speed, state.speed * 6 / 60);
+      while (S.acc >= 1 / 60) { TP.step(g, 1 / 60); S.acc -= 1 / 60; }
+      if (!wasActive && g.active) waveBegan(S);
+      if (wasActive && !g.active && g.over >= 0) { const n = g.diff + 1; state.earned += n; S.treats += n; const got = TP.waveXP(g, g.wave - 1); for (const k in got) { state.xp[k] += got[k]; S.xp[k] = (S.xp[k] || 0) + got[k]; } S.sig = ''; if (!g.over) keepRun(); }
+    }
+    if (S.toastT > 0 && (S.toastT -= dt) <= 0) S.u.toast.hidden = true;
+    if (g.over && !S.ended) { S.ended = 1; S.endT = 1.5; finish(S); }
+    if (S.endT > 0 && (S.endT -= dt) <= 0) S.show();
+    paintGame(); S.B.draw(dt);
+  }
+
+  function finish(S) {
+    const g = S.g;
+    state.run = null; select(null);
+    if (g.over > 0) {
+      const first = !beaten(g.level), n = clamp(TP.stars(g) | 0, 1, 3), key = g.level + '-' + g.diff;
+      const more = Math.max(0, n - (state.stars[key] || 0)) * 8; state.earned += more; S.treats += more;
+      state.stars[key] = Math.max(state.stars[key] || 0, n);
+      const fresh = first ? TP.rewards(g.level + 1) : { picks: [], heroes: [] };
+      S.show = () => showWin(g, n, fresh, S);
+    } else S.show = () => showLose(g, S);
+    persist();
+  }
+  const leaveTo = (d, fn) => () => { d().close(true); leaveGame(true); fn(); };
+  function showWin(g, n, fresh, S) {
+    const last = g.level === LAST, pick = fresh.picks.find(q => picks(q) > 0), shop = fresh.heroes.filter(k => TP.HEROES[k].treats && !unlocked(k)), free = fresh.heroes.filter(k => !TP.HEROES[k].treats), news = pick !== undefined || shop.length + free.length > 0;
+    if (news) sfx('unlock');
+    const toPets = q => leaveTo(() => d, () => { petTab = 'pets'; petGroup = q; go('map'); go('pets'); });
+    const d = dialog({ cls: 'center', x: false, sticky: true, title: last ? 'The bowl is safe for good' : ['Phew, that was close', 'Good patrol', 'Not a treat missing'][n - 1] },
+      h('.bigstars', { role: 'img', 'aria-label': `${n} of 3 stars` }, [1, 2, 3].map(i => svg(i <= n ? 'star' : 'star0', i <= n ? 'on' : ''))),
+      h('p.sub', null, `${TP.LEVELS[g.level].n} on ${TP.DIFF[g.diff].n} with ${g.lives} of ${g.maxLives} hearts left`), gains(S),
+      news && h('.joined', null, pick !== undefined && h('div', { style: { '--tone': HUE[pick] } }, h('.line3', null, left(pick).slice(0, 3).map(k => petPic(k, 56))), h('b', null, `Choose a new ${TP.GROUPS[pick].one}`)),
+        free.map(k => h('div', null, petPic(k, 92), h('b', null, TP.def(k).n), 'New hero')), shop.map(k => h('div', null, petPic(k, 92), h('b', null, TP.def(k).n), `For sale, ${num(TP.HEROES[k].treats)} treats`))),
+      h('.col', null, pick !== undefined ? btn('go', 'Choose a friend', toPets(pick)) : shop.length ? btn('go', 'See the hero', toPets(4)) : last ? btn('go', 'Level map', leaveTo(() => d, () => go('map'))) : btn('go', 'Next level', leaveTo(() => d, () => { go('map'); openPrep(g.level + 1); })),
+        h('.stack', null, news && !last ? btn('', 'Next level', leaveTo(() => d, () => { go('map'); openPrep(g.level + 1); })) : btn('', 'Replay', leaveTo(() => d, () => startLevel(g.level, g.diff))), btn('butter' + (canLearn() ? '.fresh' : ''), 'Skills', leaveTo(() => d, () => go('skills'))), !last && btn('', 'Map', leaveTo(() => d, () => go('map'))))));
+    say(`You won with ${n} stars`);
+  }
+  const haul = n => n > 0 && h('p.haul', null, svg('treat'), `${n} treats earned`);
+  const gains = S => [haul(S.treats), Object.keys(S.xp).length > 0 && h('.gains', null, S.g.team.filter(k => S.xp[k]).map(k => h('span' + (ready(k) ? '.fresh' : ''), { 'aria-label': `${TP.def(k).n} earned ${S.xp[k]} XP` }, petPic(k, 42), h('b', null, '+' + num(S.xp[k])))), h('small', null, 'XP earned'))];
+  function tipFor(g) {
+    const foes = levelFoes(g.level), tips = ['Corners are the best spots, since foes pass them for longer.', 'Two pets high up one path often beat five small ones.', `Save ${TP.HEROES[g.hero].abn} for the most crowded moment.`];
+    if (foes.includes('balloon') && !g.team.some(k => TP.def(k).dmg && TP.def(k).air)) return 'Balloons fly over some pets. Bring one that can reach them, like Mochi.';
+    if (foes.includes('cucumber')) tips.push('Cucumbers are fast. Barks and snowballs help to stop a rush.');
+    if (foes.includes('umbrella')) tips.push('Umbrellas block a bit of every hit, so pick pets with big single hits.');
+    if (foes.includes('vet')) tips.push('Set a strong pet to target the strongest foe when vet bags show up.');
+    for (const t of levelTraits(g.level)) if (!g.team.some(k => TP.counters(k, t, state.tree[k]))) return `${TP.TRAITS[t].n} foes got you. Bring a pet, or learn a path, that gets through them.`;
+    if (g.diff > 0) tips.push('Cozy unlocks the same friends, if you want a softer round.');
+    return tips[Math.floor(Math.random() * tips.length)];
+  }
+  function showLose(g, S) {
+    const d = dialog({ cls: 'center', x: false, sticky: true, title: 'The treats got away' },
+      h('.portrait', { style: { 'margin-top': '10px' } }, petPic(g.hero, 96)),
+      h('p', null, `You held on until wave ${Math.min(g.waves, g.wave + 1)} of ${g.waves}. Everyone is fine and ready for another go.`),
+      gains(S), h('.note', null, h('b', null, 'Tip. '), tipFor(g)),
+      h('.col', null, btn('go', 'Try again', leaveTo(() => d, () => startLevel(g.level, g.diff))),
+        h('.stack', null, btn('butter' + (canLearn() ? '.fresh' : ''), 'Skills', leaveTo(() => d, () => go('skills'))), btn('', 'Change team', leaveTo(() => d, () => { go('map'); openPrep(g.level); })), btn('', 'Map', leaveTo(() => d, () => go('map'))))));
+    say('The treats got away');
+  }
+  function openPause() {
+    if (!game || game.g.over || dialogs.length) return;
+    const g = game.g; keepRun();
+    const d = dialog({ cls: 'center', x: false, title: 'Paused' },
+      h('p.sub', { style: { 'margin-top': '6px' } }, g.active ? 'If you leave now, you come back at the start of this wave.' : 'Your spot is saved.'),
+      h('.col', null, btn('go', 'Resume', () => d.close()), btn('', 'Restart level', () => { d.close(true); leaveGame(true); state.team = [...g.team]; state.hero = g.hero; startLevel(g.level, g.diff); }),
+        btn('', 'Settings', openSettings), btn('', 'Level map', () => { d.close(true); go('map'); })));
+  }
+
+  /* ---------- loop and input ---------- */
+  let last = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = clamp((now - last) / 1000, 0, .1); last = now;
+    if (game) tickGame(dt);
+    else if (screen === 'home' && homeCv) {
+      const w = homeCv.clientWidth, hh = homeCv.clientHeight, q = Math.min(2, window.devicePixelRatio || 1);
+      const size = w + 'x' + hh + '@' + q;
+      if (!w || (calm.matches && homeCv.size === size)) return;
+      if (homeCv.size !== size) { homeCv.width = Math.round(w * q); homeCv.height = Math.round(hh * q); homeCv.size = size; }
+      const c = homeCv.getContext('2d');
+      c.setTransform(q, 0, 0, q, 0, 0);
+      TP.paintHome(c, w, hh, calm.matches ? 1 : now / 1000);
+    }
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button');
+    if (!b) return;
+    if (!b.classList.contains('card')) sfx('tap');
+    if (e.detail && b.closest('.play')) b.blur();
+  });
+  document.addEventListener('keydown', e => {
+    if (!game || dialogs.length || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    const onBtn = e.target.closest && e.target.closest('button');
+    if (e.key >= '1' && e.key <= '6') { const c = game.cards[+e.key - 1]; if (c) tapCard(c.k); }
+    else if (e.key === ' ' && !onBtn) { e.preventDefault(); callWave(); }
+    else if (e.key === 'q' || e.key === 'Q') useAbility();
+    else if (e.key === 'w' || e.key === 'W') useAbility(true);
+    else if (e.key === 'p' || e.key === 'P') openPause();
+    else if (e.key === 'Escape') { if (game.sel) select(null); else if (game.picked) closePicked(); else openPause(); }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (game) { keepRun(); openPause(); } }
+    else if (sync.doc && Date.now() - sync.seen > 60000) runSync();
+  });
+  window.addEventListener('pagehide', keepRun);
+
+  TP.app = { get state() { return state; }, get game() { return game && game.g; }, get board() { return game && game.B; }, go, startLevel };
+
+  function start(data) {
+    data = data || {};
+    try { TP.setMuted(!state.sound); } catch (e) { /* no audio */ }
+    const back = cleanRun(data.run);
+    if (back && data.screen === 'game') { state.run = back; resume(back); }
+    else go(['home', 'map', 'pets', 'skills'].includes(data.screen) ? data.screen : 'home');
+    requestAnimationFrame(t => { last = t; frame(t); });
+    connect();
+  }
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => { keepRun(); return { run: state.run, screen }; });
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
