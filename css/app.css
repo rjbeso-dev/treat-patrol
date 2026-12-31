@@ -346,7 +346,17 @@ dialog .top h2 { padding-top: 7px; }
 .btn.link { min-height: 32px; font-size: 14px; padding: 2px 12px 5px; margin: -6px 0 0; border-radius: 12px; }
 .foe > .trait { width: 52px; height: 52px; } .foe small { font-size: 14px; font-weight: 800; color: var(--ink2); }
 .prep { padding-bottom: 0 !important; } .prep > .row { position: sticky; bottom: 0; background: #fff; margin: 10px -20px 0; padding: 12px 20px 18px; border-top: 2px solid var(--mute); }
-.toast { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 2; pointer-events: none; background: var(--ink); color: #fff; font-weight: 800; font-size: 15px; padding: 7px 16px; border-radius: 99px; max-width: calc(100% - 24px); width: max-content; text-align: center; }
+.notes { position: absolute; left: 12px; right: 12px; bottom: 16px; z-index: 2; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.toast { background: var(--ink); color: #fff; font-weight: 800; font-size: 15px; padding: 7px 16px; border-radius: 99px; max-width: 100%; width: max-content; text-align: center; }
+.news { display: flex; align-items: center; gap: 12px; max-width: min(100%, 460px); background: #fff; color: var(--ink); border: 3px solid var(--line); border-radius: 20px; padding: 7px 18px 9px 9px; box-shadow: inset 0 -4px 0 var(--card-d), 0 4px 0 rgb(74 43 41 / .3); animation: news .3s ease-out; }
+.news[hidden], .toast[hidden], .aside .news { display: none; }
+.news .pic { position: relative; flex: none; display: grid; place-items: center; width: 64px; height: 60px; border-radius: 14px; background: var(--butter-l); } .news .pic canvas { width: 54px !important; height: 54px !important; }
+.news .trait { position: absolute; right: -7px; bottom: -6px; width: 30px; height: 30px; }
+.news b { display: block; font: 800 20px/1.15 var(--title); } .news div span { display: block; font-weight: 700; font-size: 16px; line-height: 1.25; margin-top: 2px; }
+.news.boss { background: var(--coral-l); } .news.boss .pic { background: #fff; }
+@keyframes news { from { transform: translateY(24px); opacity: 0; } }
+@media (orientation: portrait) { .notes.lift { bottom: 52px; } }
+@media (max-width: 519px), (max-height: 460px) { .notes { left: 8px; right: 8px; bottom: 12px; } .news { gap: 11px; padding: 5px 12px 8px 7px; border-radius: 17px; } .news .pic { width: 54px; height: 50px; } .news .pic canvas { width: 46px !important; height: 46px !important; } .news .trait { width: 26px; height: 26px; } .news b { font-size: 17px; } .news div span { font-size: 14px; } }
 .hint { grid-column: 3 / -1; display: flex; align-items: center; gap: 2px; background: var(--ink); color: #fff; border-radius: 18px; padding: 4px 2px 4px 14px; font-weight: 800; font-size: 14px; line-height: 1.3; }
 .hint span { flex: 1; }
 .hint button { width: 44px; height: 44px; display: grid; place-items: center; flex: none; }

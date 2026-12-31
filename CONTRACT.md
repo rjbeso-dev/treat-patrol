@@ -110,3 +110,6 @@ Screens (home, map, pets, game), dialogs, HUD, tray, loop, save and sync. App ow
 
 ### Exits
 Every road leaves the board through an edge, the way it came in. The last point of a path in `TP.LEVELS` is one cell outside the board, like the first. `buildPaths` stops the road right on the edge, and `board.js` draws the bowl there, over the wooden frame. `tools/run-out.mjs` made the exits; run it again after `tools/make-levels.mjs` (`--dry` only reports). Pets saved on a tile that is road or decoration now are paid back in full.
+
+### Enemy banner
+`.notes` along the bottom of the board holds short toasts and the enemy banner (`.news`). `waveBegan` queues one card for each boss, each foe the player has never met and each special power new to this level; `nextNews` shows them for 5 seconds each. The banner hides while a pet is being placed and moves up on upright screens while the hero buttons are open.

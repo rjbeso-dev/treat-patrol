@@ -668,7 +668,7 @@
 
   function enterGame(g) {
     leaveGame(true); closeAll(); screen = 'game';
-    const S = game = { g, sel: null, picked: null, sig: '', traySig: '', acc: 0, was: false, treats: 0, xp: {}, told: new Set(), ended: 0, toastT: 0, u: {} }, u = S.u;
+    const S = game = { g, sel: null, picked: null, sig: '', traySig: '', acc: 0, was: false, treats: 0, xp: {}, told: new Set(), ended: 0, toastT: 0, news: [], newsT: 0, u: {} }, u = S.u;
     const world = TP.WORLDS[TP.LEVELS[g.level].w];
     const cv = h('canvas', { tabindex: '0', role: 'application', 'aria-label': 'Game board. Use the arrow keys to move and Enter to place or pick a pet.' });
     u.lives = h('span'); u.coins = h('span'); u.wave = h('b');
@@ -688,9 +688,9 @@
     u.aim = h('span'); const man = () => g.pets.find(p => p.k === g.hero), hd = TP.def(g.hero);
     u.tools = h('.tools', { hidden: true }, hd.dmg && hd.kind !== 'pulse' && h('button.mini', { title: 'Who to target first', onclick: () => { const p = man(); if (p) { p.mode = TP.MODES[(TP.MODES.indexOf(p.mode) + 1) % TP.MODES.length]; keepRun(); S.sig = ''; } } }, svg('range'), u.aim),
       h('button.mini', { 'aria-label': `Pick up ${hd.n}`, onclick: () => { const p = man(); if (p) { TP.sell(g, p); closePicked(); keepRun(); } } }, 'Move'));
-        u.tray = h('.tray'); u.toast = h('.toast', { hidden: true, role: 'status' });
+        u.tray = h('.tray'); u.toast = h('.toast', { hidden: true, role: 'status' }); u.news = h('.news', { hidden: true, role: 'status' });
     u.hint = h('.hint', { hidden: true }, u.hintText = h('span', { role: 'status' }), h('button', { 'aria-label': 'Hide hints', onclick: () => { state.hints = true; persist(); S.sig = ''; } }, svg('close')));
-    u.board = h('.board', null, cv, u.toast); u.tip = h('.tip', { hidden: true, 'aria-hidden': 'true' });
+    u.board = h('.board', null, cv, u.notes = h('.notes', null, u.toast, u.news)); u.tip = h('.tip', { hidden: true, 'aria-hidden': 'true' });
     const back = h('canvas.backdrop', { 'aria-hidden': 'true' });
     mount(h('main.screen.game', { style: { '--sky': world.sky, '--road': world.path, '--edge2': world.edge } }, back, h('.play', null,
       h('.hud', null, u.pLives, u.pCoins, h('.pill.wave', null, h('span.count', null, h('span.word', null, 'Wave '), u.wave), u.trail), u.speed, icoBtn('pause', 'Pause', openPause)),
@@ -728,6 +728,15 @@
     return 'Pick an empty spot next to the path';
   }
   function toast(t, sec) { if (!game) return; const e = game.u.toast; e.textContent = t; e.hidden = false; game.toastT = sec || 1.8; }
+  // foes that need explaining: a picture, a name and what they do, one after the other along the bottom of the board
+  const TRICK = { sneaky: 'Hard to see. Someone must spot them', metal: 'Thrown things and scents bounce off', muffled: 'They cannot hear barks', frosty: 'Snow and water do nothing', shiny: 'Lasers and sparks bounce off' };
+  function nextNews(S) {
+    const e = S.u.news, n = S.news.shift(); e.hidden = !n; if (!n) return;
+    const F = TP.FOES[n.k], T = n.t && TP.TRAITS[n.t]; S.newsT = 5;
+    e.classList.toggle('boss', !T && !!F.boss);
+    e.replaceChildren(h('span.pic', null, foePic(n.k, 60), T && traitPic(n.t)), h('div', null, h('b', null, T ? `${T.n} foes` : F.n), h('span', null, T ? TRICK[n.t] : F.d)));
+    e.style.animation = 'none'; void e.offsetWidth; e.style.animation = '';
+  }
 
   const heroOut = g => g.pets.some(p => p.k === g.hero);
   const price = k => TP.isHero(k) ? 0 : TP.def(k).cost;
@@ -767,11 +776,14 @@
   function waveBegan(S) {
     const g = S.g, kinds = TP.waveInfo(g.level, g.wave).map(f => f.k);
     for (const k of kinds) for (const q of TP.FOES[k].kids || []) if (!kinds.includes(q)) kinds.push(q);
+    const wave = TP.waveInfo(g.level, g.wave), add = (id, n) => { if (!S.told.has(id)) { S.told.add(id); S.news.push(n); } };
+    S.news.length = 0;
+    for (const f of wave) if (TP.FOES[f.k].boss || !state.met.includes(f.k)) add(f.k, { k: f.k });
+    for (const f of wave) for (const t of f.tr) add(t, { k: f.k, t });
+    if (S.news.length) nextNews(S);
     state.met = cleanMet([...state.met, ...kinds]); S.sig = '';
     if (g.level === 0) state.hints = true;
     persist(); say(`Wave ${g.wave + 1} started`);
-    const fresh = TP.waveInfo(g.level, g.wave).flatMap(f => f.tr).find(t => !S.told.has(t));
-    if (fresh) { S.told.add(fresh); toast(`${TP.TRAITS[fresh].n} foes! ${{ sneaky: 'Someone must spot them', metal: 'Thrown things and scents bounce off', muffled: 'They cannot hear barks', frosty: 'Snow and water do nothing', shiny: 'Lasers and sparks bounce off' }[fresh]}`, 4); }
   }
   function useAbility(second) {
     const S = game; if (!S) return;
@@ -836,6 +848,7 @@
       S.sig = '';
     }
     if (!man) S.menu = false;
+    u.notes.classList.toggle('lift', !!S.menu); u.notes.classList.toggle('aside', !!S.sel); // room for the hero buttons, and a clear board while placing
     paintHero(S, man, hl);
     const sig = [g.coins | 0, g.lives, g.wave, g.active, g.over, g.pets.length, S.sel, S.picked && S.picked.id + '.' + S.picked.up + S.picked.mode, S.menu, man && man.mode, cool, cool2, hl, left, set, g.active ? g.foes.length + g.queue.length - g.qi : 0, state.speed, state.hints].join('|');
     if (sig === S.sig) return;
@@ -905,6 +918,7 @@
       if (!wasActive && g.active) waveBegan(S);
       if (wasActive && !g.active && g.over >= 0) { const n = g.diff + 1; state.earned += n; S.treats += n; const got = TP.waveXP(g, g.wave - 1); for (const k in got) { state.xp[k] += got[k]; S.xp[k] = (S.xp[k] || 0) + got[k]; } S.sig = ''; if (!g.over) keepRun(); }
     }
+    if (S.newsT > 0 && (S.newsT -= dt) <= 0) nextNews(S);
     if (S.toastT > 0 && (S.toastT -= dt) <= 0) S.u.toast.hidden = true;
     if (g.over && !S.ended) { S.ended = 1; S.endT = 1.5; finish(S); }
     if (S.endT > 0 && (S.endT -= dt) <= 0) S.show();
