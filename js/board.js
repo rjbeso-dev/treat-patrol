@@ -267,6 +267,7 @@
         }
         case 'immune': addText('immune', x, y - .45, '#ffffff', .27); break;
         case 'coin': addText('+' + e.n, x, y - .3, BUTTER, .36); sfx('coin'); break;
+        case 'kept': addText('saved', x, y - .8, '#c9f0a8', .4); sfx('tap'); break;
         case 'leak':
           if (!mq.matches) shake = .3;
           wash(TOMATO, .16, .3);
@@ -607,7 +608,7 @@
         else if (cur.on) { cell = cur; ghost = true; gx = (cur.c + .5) * s; gy = (cur.r + .5) * s; }
         if (cell) {
           ok = TP.canPlace(g, placing, cell.c, cell.r);
-          ring((cell.c + .5) * s, (cell.r + .5) * s, TP.stats(placing).range || 0, ok);
+          ring((cell.c + .5) * s, (cell.r + .5) * s, TP.stats(placing, null, g.tricks).range || 0, ok);
           cellBox(cell.c, cell.r, ok ? BUTTER : TOMATO, .5);
         }
       }

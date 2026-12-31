@@ -1,15 +1,16 @@
 // Treat Patrol engine: pure game rules, no DOM. Load after data.js.
 (function (root) {
   const TP = (root.TP = root.TP || {});
-  if (!TP.PETS && typeof require !== 'undefined') Object.assign(TP, require('./data.js'), require('./levels.js'), require('./skills.js'));
+  if (!TP.PETS && typeof require !== 'undefined') Object.assign(TP, require('./data.js'), require('./levels.js'), require('./skills.js'), require('./tricks.js'));
 
   // ---- tuning ----
   const K = {
     hpWave: .09, hpWave2: .006,            // foe hp growth
-    lvl: [4.8,5,1.77,2.5,2.2,2.7,2.74,1.87,1.66,1.74,2.69,1.11,9.07,11.8,6.47,3.05,3.44,3.39,7.72,5.64,1.41,2.34,0.9,7.24,12.3,5.66,7.79,4.13,0.76,5.49,3.51,1.77,3.57,1.6,16,2.38,6.23,1.01,4.41,2.84,4.83,4.88,4.04,2.58,3.93,3.22,9.5,8.65,8.2,4.99,2.28,6.12,4.04,3.9,4.34,1.35,7.54,9.49,4.03,6.15,3.79,1.57,4.22,3.25,6.87,2.56,2.14,10.5,5.92,4.66,4.12,3.23,1.6,3.67,3.84,2.29,2.4,1.2,5.49,6.68,3.56,1.5,3.32,1.03,5.68,4.13,3.12,1.78,1.05,7.06,3.51,2.8,6.02,5.62,1.45,3.1,2.19,2.54,2.45,0.95],            // per level hp trim, from --fit, then eased by hand where campaign players got stuck (1, 2, 4, 5, 47, 62, 68, 80 to 90, 92, 95, 96)
-    bud0: 7, budLevel: .3, budWave: 1.35, budWaveLevel: .02, // wave budget
+    lvl: [4.85,4.77,1.18,3.07,2.02,2.03,0.97,1.09,1.41,0.82,0.77,0.78,3.58,3.33,5.01,2.03,1.8,1.65,1.86,3.51,0.67,0.78,0.57,3.5,10.64,3.97,2.68,1.99,0.74,5.18,3.03,1.22,1.99,1.1,17.49,2.69,4.15,0.9,3.32,2.21,4.67,3.34,3.42,1.56,2.61,3,10.19,10.8,8.78,7.06,2.32,3.9,3.6,3.8,4.65,2.43,8.52,11.73,4.27,11.68,4.59,2.95,4.2,3.76,7.74,2.49,1.99,9.49,7.93,6.47,4.11,2.42,2,5.05,5.14,2.34,3.19,1.64,6.86,19.06,5.39,3.13,6.72,1.41,8.6,6.03,7.55,2.14,1.88,23.92,8.05,5.12,18.46,14.79,2.58,6.86,2.38,7.99,4.88,2.66],            // per level hp trim, from --fit
+    bud0: 13, budLevel: .55, budWave: 2.5, budWaveLevel: .037, // wave budget: how big the crowds are
+    coin: .62,                                            // share of a foe's coins, as there are many of them
     bonus0: 18, bonusWave: 3,                             // wave end coins
-    window: 20,                                           // seconds a wave keeps spawning
+    window: 23,                                           // seconds a wave keeps spawning
     abStart: 8, coinPays: 8,
     first: 14, rest: 6,                                   // seconds before the first wave and between waves
   };
@@ -88,7 +89,7 @@
   const grade = level => (level < 12 ? level : 11 + (level - 11) * .2); // crowds grow slower after level 12
   /* The climb. headroom = how many times tougher the foes of a level could be before a strong player loses on Playful.
      It shrinks from level to level, bosses squeeze harder and the level after one is a breather. tools/balance.mjs --fit sets K.lvl to match. */
-  TP.headroom = l => (l < 12 ? 2.6 - l * .055 : 1.95 * Math.pow(1.35 / 1.95, (l - 12) / 87)) * (isBossLevel(l) ? .94 : l && isBossLevel(l - 1) ? 1.05 : 1);
+  TP.headroom = l => (l < 12 ? 2.6 - l * .055 : 1.95 * Math.pow(1.2 / 1.95, (l - 12) / 87)) * (isBossLevel(l) ? .94 : l && isBossLevel(l - 1) ? 1.05 : 1);
   TP.pace = l => 1 + .22 * l / 99; // foes also walk faster
   // 1 to 10, shown before a level starts
   TP.challenge = (l, diff) => clamp(Math.round(1 + 9 * Math.log(TP.DIFF[diff].hp / TP.headroom(l) / .35) / Math.log(.95 / .35)), 1, 10);
@@ -166,9 +167,11 @@
   }
 
   // ---- game ----
+  const sum = (g, key, k) => TP.trickSum(g.tricks, key, k), lower = (n, cut) => Math.max(5, Math.round(n * (1 - cut) / 5) * 5);
+  TP.petCost = (g, k) => { const c = TP.def(k).cost, cut = c ? sum(g, 'cheap', k) : 0; return cut ? lower(c, cut) : c; };
   const snap = g => ({
     v: 2, level: g.level, diff: g.diff, team: g.team.slice(), hero: g.hero,
-    coins: g.coins, lives: g.lives, wave: g.wave, over: g.over, t: g.t, ab: g.ab, ab2: g.ab2, hxp: g.hxp, nid: g.nid,
+    coins: g.coins, lives: g.lives, wave: g.wave, over: g.over, t: g.t, ab: g.ab, ab2: g.ab2, hxp: g.hxp, nid: g.nid, dust: g.dust,
     pets: g.pets.map(p => ({ id: p.id, k: p.k, c: p.c, r: p.r, up: p.up.slice(), mode: p.mode, face: p.face, spent: p.spent })),
   });
   TP.saveRun = g => JSON.parse(JSON.stringify(g.active ? g.safe : snap(g)));
@@ -177,19 +180,21 @@
     const s = o.run, level = s ? s.level : o.level, diff = s ? s.diff : o.diff, D = TP.DIFF[diff];
     const blocked = buildBlocked(level), props = buildProps(level, blocked);
     for (const p of props) blocked.add(key(p.c, p.r));
+    const T = o.tricks || [], hearts = D.lives + TP.trickSum(T, 'lives');
     const g = {
+      tricks: T, dust: 0, guard: 0,
       level, diff, team: (s ? s.team : o.team).slice(), hero: s ? s.hero : o.hero,
       paths: buildPaths(level), blocked, props,
-      coins: D.coins, lives: D.lives, maxLives: D.lives, wave: 0, waves: TP.LEVELS[level].waves,
+      coins: D.coins + TP.trickSum(T, 'coins'), lives: hearts, maxLives: hearts, wave: 0, waves: TP.LEVELS[level].waves,
       active: false, over: 0, t: 0, foes: [], pets: [], shots: [], clouds: [],
-      ab: K.abStart, ab2: 0, hxp: 0, worth: 0, rage: 0, fx: [], next: K.first, auto: !!o.auto,
+      ab: TP.trickMax(T, 'awake') ? 0 : K.abStart, ab2: 0, hxp: TP.HEROLV.xp[Math.max(1, TP.trickMax(T, 'lead')) - 1], worth: 0, rage: 0, fx: [], next: K.first + TP.trickSum(T, 'first'), auto: !!o.auto,
       own: o.own || null, // tiers learned in the skill tree, {id: [a, b]}; null means everything
       nid: 1, queue: [], qi: 0, wt: 0, strikes: null, safe: null,
     };
     // what every foe of this level is worth together, so heroes grow at the same pace on short and long levels
     let was = 0; for (let w = 0; w < g.waves; w++) { if (s && w === s.wave) was = g.worth; for (const e of schedule(level, w)) g.worth += worth(e.k); }
     if (s) {
-      g.coins = s.coins; g.lives = s.lives; g.wave = s.wave; g.over = s.over || 0; g.t = s.t; g.ab = s.ab; g.nid = s.nid; g.ab2 = s.ab2 || 0;
+      g.coins = s.coins; g.lives = s.lives; g.wave = s.wave; g.over = s.over || 0; g.t = s.t; g.ab = s.ab; g.nid = s.nid; g.ab2 = s.ab2 || 0; g.dust = s.dust || 0;
       g.hxp = s.hxp === undefined ? (s.pets.some(p => TP.isHero(p.k)) ? was / g.worth * TP.HEROMAX : 0) : s.hxp; // saves from before heroes had xp
       g.pets = s.pets.map(p => makePet(p));
       // maps can change between versions: whoever would sit on a road now is paid back in full
@@ -202,7 +207,7 @@
   // xp only counts while the hero is on patrol
   function growHero(g, n) {
     const h = g.pets.find(p => TP.isHero(p.k)); if (!h) return;
-    const was = TP.heroLevel(g.hxp); g.hxp += n / g.worth * TP.HEROMAX; const now = TP.heroLevel(g.hxp);
+    const was = TP.heroLevel(g.hxp); g.hxp += n / g.worth * TP.HEROMAX * (1 + sum(g, 'grow')); const now = TP.heroLevel(g.hxp);
     if (now > was) { refresh(g); fx(g, { k: 'heroUp', x: h.c + .5, y: h.r + .5, pet: h, n: now }); }
   }
   const makePet = p => ({
@@ -216,7 +221,7 @@
   function refresh(g) {
     for (const p of g.pets) {
       if (TP.isHero(p.k)) { p.hl = TP.heroLevel(g.hxp); p.up = [p.hl - 1]; }
-      p.st = TP.stats(p.k, p.up); p.mul = 1; p.haste = 1; p.buffed = p.fan = false;
+      p.st = TP.stats(p.k, p.up, g.tricks); p.mul = 1; p.haste = 1; p.buffed = p.fan = false;
       p.v = TP.lookOf ? TP.lookOf(p.k, p.up) : ''; // what it wears and throws, only used for drawing
       p.lv = TP.isHero(p.k) ? (p.hl > 6 ? 3 : p.hl > 3 ? 2 : 1) : Math.max(...p.up) > 2 ? 3 : p.up[0] + p.up[1] ? 2 : 1;
     }
@@ -240,12 +245,12 @@
   TP.freeCell = (g, c, r) => c >= 0 && r >= 0 && c < TP.W && r < TP.H && !g.blocked.has(key(c, r)) && !g.pets.some(p => p.c === c && p.r === r);
   TP.canPlace = (g, k, c, r) => {
     const d = TP.def(k);
-    if (!d || g.over || g.coins < d.cost || !TP.freeCell(g, c, r)) return false;
+    if (!d || g.over || g.coins < TP.petCost(g, k) || !TP.freeCell(g, c, r)) return false;
     return TP.isHero(k) ? k === g.hero && !g.pets.some(p => p.k === k) : g.team.includes(k);
   };
   TP.place = (g, k, c, r) => {
     if (!TP.canPlace(g, k, c, r)) return null;
-    const cost = TP.def(k).cost, p = makePet({ id: g.nid++, k, c, r, spent: cost });
+    const cost = TP.petCost(g, k), p = makePet({ id: g.nid++, k, c, r, spent: cost });
     p.face = c + .5 > TP.W / 2 ? -1 : 1;
     if (TP.def(k).every) p.cd = TP.def(k).every;
     g.coins -= cost; g.pets.push(p); refresh(g);
@@ -258,7 +263,8 @@
     if (!TP.tierOpen(p.up, path)) return 'closed';
     return g.own && (g.own[p.k] || [1, 1])[path] <= p.up[path] ? 'learn' : 'ok';
   };
-  TP.upgradeCost = (g, p, path) => (TP.isHero(p.k) || TP.pathState(g, p, path) !== 'ok' ? null : TP.skillCoins(p.k, path, p.up[path]));
+  TP.upgradeCost = (g, p, path) => (TP.isHero(p.k) || TP.pathState(g, p, path) !== 'ok' ? null : TP.stepCost(g, p.k, path, p.up[path]));
+  TP.stepCost = (g, k, path, i) => { const c = TP.skillCoins(k, path, i), cut = sum(g, 'up', k); return cut ? lower(c, cut) : c; };
   TP.upgrade = (g, p, path) => {
     const cost = TP.upgradeCost(g, p, path);
     if (cost === null || g.over || g.coins < cost || !g.pets.includes(p)) return false;
@@ -266,11 +272,11 @@
     fx(g, { k: 'upgrade', x: p.c + .5, y: p.r + .5, pet: p });
     return true;
   };
-  TP.sellValue = p => Math.floor(p.spent * .7);
+  TP.sellValue = (p, g) => Math.floor(p.spent * (.7 + (g ? sum(g, 'sell') : 0)));
   TP.sell = (g, p) => {
     const i = g.pets.indexOf(p);
     if (i < 0 || g.over) return false;
-    const n = TP.sellValue(p);
+    const n = TP.sellValue(p, g);
     g.pets.splice(i, 1); g.coins += n; refresh(g);
     fx(g, { k: 'sell', x: p.c + .5, y: p.r + .5, n });
     return true;
@@ -280,7 +286,7 @@
   TP.startWave = g => {
     if (g.active || g.over || g.wave >= g.waves) return false;
     g.safe = snap(g);
-    g.active = true; g.wt = 0; g.qi = 0; g.queue = schedule(g.level, g.wave);
+    g.active = true; g.guard = sum(g, 'guard'); g.wt = 0; g.qi = 0; g.queue = schedule(g.level, g.wave);
     g.foes.length = g.shots.length = g.clouds.length = 0; g.strikes = null; g.rage = 0;
     for (const p of g.pets) { p.cd = p.st.every || 0; p.pays = 0; p.hide = 0; }
     fx(g, { k: 'wave', x: TP.W / 2, y: TP.H / 2, n: g.wave + 1 });
@@ -326,7 +332,8 @@
     if (f.hp > 0) return true;
     f.hp = 0; f.dead = true;
     fx(g, { k: 'pop', x: f.x, y: f.y, foe: f.k });
-    earn(g, TP.FOES[f.k].coin, f.x, f.y);
+    g.dust += TP.FOES[f.k].coin * K.coin * (1 + sum(g, 'pay'));
+    if (g.dust >= 1) { const n = Math.floor(g.dust); g.dust -= n; earn(g, n, f.x, f.y); }
     growHero(g, TP.FOES[f.k].cost);
     (TP.FOES[f.k].kids || []).forEach((k, i) => spawn(g, k, f.path, Math.max(0, f.d - i * .4), f.tr));
     return true;
@@ -508,7 +515,7 @@
   function secondPower(g, h, pow) {
     const q = TP.HEROSKILLS[h.k][2], b = q.b, at = crowds(g, b.r, b.n || 1);
     if (h.hl < q.at || g.ab2 > 0 || !at.length) return false;
-    g.ab2 = q.cd; h.atk = 1;
+    g.ab2 = q.cd * (1 - sum(g, 'cool2')); h.atk = 1;
     const st = { ...h.st, any: true, see: true, air: true, slow: b.slow || 0, slowT: b.t ? .8 : 3, stun: b.stun || 0, knock: b.knock || 0, big: 1 }, dmg = b.dmg * pow;
     fx(g, { k: 'blast', x: h.c + .5, y: h.r + .5, at, r: b.r, h: h.k, t: b.t || 0 });
     for (const [x, y] of at) {
@@ -522,12 +529,12 @@
     if (!g.active || g.over) return false;
     const h = g.pets.find(p => p.k === g.hero);
     if (!h) return false;
-    const pow = hpScale(g.level, g.wave) * (1 + .155 * (h.hl - 1)), grown = 1 + (h.hl - 1) / 4.5, top = h.hl >= 10;
+    const pow = (1 + sum(g, 'power')) * hpScale(g.level, g.wave) * (1 + .155 * (h.hl - 1)), grown = 1 + (h.hl - 1) / 4.5, top = h.hl >= 10;
     if (second) return secondPower(g, h, pow);
     if (g.ab > 0) return false;
     const d = TP.def(h.k);
     const all = g.foes.filter(f => !f.dead);
-    g.ab = d.cd; h.atk = 1;
+    g.ab = d.cd * (1 - sum(g, 'cool')); h.atk = 1;
     fx(g, { k: 'ability', x: h.c + .5, y: h.r + .5, ab: d.ab });
     if (d.ab === 'howl') all.forEach(f => { hurt(g, f, 26 * pow, true); if (top) stun(f, 1.5, true); });
     else if (d.ab === 'freeze') all.forEach(f => { stun(f, 2.8 + .5 * grown, true); if (top) hurt(g, f, 22 * pow, true); });
@@ -584,8 +591,8 @@
         if (any) fx(g, { k: 'heal', x: f.x, y: f.y, r: F.healR });
       }
       if (f.d >= g.paths[f.path].len) {
-        f.dead = true; g.lives = Math.max(0, g.lives - F.hurt);
-        fx(g, { k: 'leak', x: f.x, y: f.y, n: F.hurt });
+        const kept = Math.min(g.guard, F.hurt), n = F.hurt - kept; g.guard -= kept; f.dead = true; g.lives = Math.max(0, g.lives - n);
+        fx(g, n ? { k: 'leak', x: f.x, y: f.y, n } : { k: 'kept', x: f.x, y: f.y });
       }
     }
     if (g.lives <= 0) {
@@ -629,7 +636,8 @@
     keep(g.foes, f => f.dead);
 
     if (g.qi >= g.queue.length && !g.foes.length) {
-      let bonus = K.bonus0 + K.bonusWave * g.wave;
+      let bonus = K.bonus0 + K.bonusWave * g.wave + sum(g, 'wave'); const mend = TP.trickMax(g.tricks, 'mend');
+      if (mend && (g.wave + 1) % mend === 0) g.lives = Math.min(g.maxLives, g.lives + 1);
       for (const p of g.pets) { bonus += p.st.bonus; if (p.st.life) g.lives = Math.min(g.maxLives, g.lives + p.st.life); }
       g.active = false; g.wave++; g.coins += bonus; g.rage = 0; g.strikes = null; g.next = K.rest;
       g.shots.length = g.clouds.length = 0;

@@ -116,3 +116,12 @@ Every road leaves the board through an edge, the way it came in. The last point 
 
 ### iPhone status bar
 iOS 26 and later blur what lies under the status bar unless a fixed, full width, solid element sits at the very top. `mount(el, top)` adds that strip (`.cap`) in the color of the screen's top edge; the CSS shows it only on upright iPhones and iPads. Do not add `apple-mobile-web-app-status-bar-style: black-translucent`, it brings the blur back.
+
+## Tricks, Heroes screen and bigger waves (31 Dec 2026)
+- `js/tricks.js` loads after `skills.js`. `TP.TREES` holds six trees of 18 tricks (six rows on five columns); ids are tree id + row + place, so never reorder or rename them, saves use them. `cleanTricks` drops anything that could not have been learned.
+- Trick points are worked out from the stars, never saved: 1 for a beaten level, 1 more for a boss level, 1 for every 5 stars. All 300 stars give 300 points and every trick together costs 198.
+- `state.tricks` is the list in learned order, `state.tv` counts changes so the newest list wins between devices. A run keeps its own copy (`run.tricks`), so tricks never change inside a level.
+- `TP.stats(k, up, tricks)`, `TP.petCost(g, k)`, `TP.stepCost(g, k, path, i)` and `TP.sellValue(p, g)` include tricks. Use them instead of the plain numbers.
+- Heroes have their own screen (`showHeroes`); Pets has four groups. The Skills screen has two tabs: Tricks and Pet paths (the old one).
+- Waves are about 1.9 times bigger. `K.coin` lowers the coins of each foe (`g.dust` keeps the fractions) so the total stays the same. The bot in `tools/balance.mjs` learns tricks as it goes (`tricksFor`).
+- `node tools/look.mjs <folder> [check]` opens the game in headless Chrome at eight sizes, tests the screens and saves pictures. The checks are in `tools/look-checks.mjs`.

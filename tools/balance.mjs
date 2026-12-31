@@ -2,7 +2,7 @@
 import { createRequire } from 'module';
 import assert from 'node:assert';
 const require = createRequire(import.meta.url);
-require('../js/data.js'); require('../js/levels.js'); require('../js/skills.js'); require('../js/engine.js');
+require('../js/data.js'); require('../js/levels.js'); require('../js/skills.js'); require('../js/tricks.js'); require('../js/engine.js');
 const TP = globalThis.TP, DT = 1 / 60;
 const unlocked = (set, level) => Object.keys(set).filter(k => set[k].u <= level);
 
@@ -30,6 +30,17 @@ function samples(g) { // points along every path
 }
 // tiers a steady player has learned by each level
 export function ownFor(level) { const t = level < 1 ? 1 : level < 4 ? 2 : level < 8 ? 3 : 4; return Object.fromEntries(Object.keys(TP.SKILLS).map(k => [k, [t, t]])); }
+// tricks a steady player owns by each level: about 2.5 stars a level, spread over the trees from the top down
+const PLAN = [0, 1, 3, 5, 2, 4], known = {};
+export function tricksFor(level) {
+  if (known[level]) return known[level];
+  const points = Math.floor(level * 1.7), own = [];
+  for (;;) {
+    let best = null;
+    for (const [i, t] of PLAN.entries()) for (const id of TP.TREES[t].list) if (TP.trickState(own, id, points) === 'ok') { const v = TP.TRICKS[id].r * 10 + i; if (!best || v < best[0]) best = [v, id]; }
+    if (!best) return (known[level] = own); own.push(best[1]);
+  }
+}
 function upcoming(g) { // what the next waves are made of, by weight
   const out = [];
   for (let w = g.wave; w < Math.min(g.waves, g.wave + 5); w++) for (const q of TP.waveInfo(g.level, w)) out.push({ tr: q.tr, air: !!TP.FOES[q.k].air, big: !!TP.FOES[q.k].boss || q.k === 'vacuum', m: q.n * TP.FOES[q.k].hp * (w === g.wave ? 1.5 : 1) });
@@ -54,16 +65,16 @@ function choose(g, pts, o) {
   for (let r = 0; r < TP.H; r++) for (let c = 0; c < TP.W; c++) if (TP.freeCell(g, c, r)) cells.push([c, r, cover(c, r, 2.3)]);
   cells.sort((a, b) => b[2] - a[2]);
   for (const k of heroIn ? g.team : [g.hero]) {
-    const d = TP.def(k), st = TP.stats(k);
-    if (d.kind === 'coin') { if (!count[k] && g.wave < g.waves / 2 && g.pets.length > 3) { const e = cells[cells.length - 1]; opts.push({ k, c: e[0], r: e[1], cost: d.cost, v: 1e4 }); } continue; }
+    const d = TP.def(k), st = TP.stats(k, null, g.tricks), price = TP.petCost(g, k);
+    if (d.kind === 'coin') { if (!count[k] && g.wave < g.waves / 2 && g.pets.length > 3) { const e = cells[cells.length - 1]; opts.push({ k, c: e[0], r: e[1], cost: price, v: 1e4 }); } continue; }
     if (d.kind === 'aura') {
       if (g.pets.length < 6 || count[k]) continue;
       let best = null;
-      for (const [c, r] of cells) { const v = g.pets.reduce((n, p) => n + (p.st.dmg && Math.hypot(p.c - c, p.r - r) <= d.range ? worth(g, p.k, p.st, cover(p.c, p.r, p.st.range), next) : 0), 0) * d.buff; if (!best || v > best.v) best = { k, c, r, cost: d.cost, v }; }
+      for (const [c, r] of cells) { const v = g.pets.reduce((n, p) => n + (p.st.dmg && Math.hypot(p.c - c, p.r - r) <= d.range ? worth(g, p.k, p.st, cover(p.c, p.r, p.st.range), next) : 0), 0) * d.buff; if (!best || v > best.v) best = { k, c, r, cost: price, v }; }
       if (best) opts.push(best); continue;
     }
     let best = null;
-    for (const [c, r] of cells.slice(0, 16)) { const v = worth(g, k, st, cover(c, r, d.range), next); if (!best || v > best.v) best = { k, c, r, cost: d.cost, v }; }
+    for (const [c, r] of cells.slice(0, 16)) { const v = worth(g, k, st, cover(c, r, d.range), next); if (!best || v > best.v) best = { k, c, r, cost: price, v }; }
     if (!best) continue;
     best.v *= (o.only ? (k === o.only ? 3 : 1) : 1 / (1 + .3 * (count[k] || 0))) * (k === 'pixel' && !count.pixel && g.wave ? 2.5 : 1);
     opts.push(best);
@@ -73,9 +84,9 @@ function choose(g, pts, o) {
     const now = worth(g, p.k, p.st, cover(p.c, p.r, p.st.range), next);
     for (const path of o.path === undefined ? [0, 1] : [o.path]) for (let ahead = 1; ahead <= 2; ahead++) { // looks two tiers up a path
       const up = p.up.slice(); let cost = 0, ok = true;
-      for (let i = 0; i < ahead; i++) { if (!TP.tierOpen(up, path) || g.own[p.k][path] <= up[path]) { ok = false; break; } cost += TP.skillCoins(p.k, path, up[path]); up[path]++; }
+      for (let i = 0; i < ahead; i++) { if (!TP.tierOpen(up, path) || g.own[p.k][path] <= up[path]) { ok = false; break; } cost += TP.stepCost(g, p.k, path, up[path]); up[path]++; }
       if (!ok) break;
-      const n = TP.stats(p.k, up); opts.push({ p, path, cost: TP.upgradeCost(g, p, path), full: cost, v: worth(g, p.k, n, cover(p.c, p.r, n.range), next) - now });
+      const n = TP.stats(p.k, up, g.tricks); opts.push({ p, path, cost: TP.upgradeCost(g, p, path), full: cost, v: worth(g, p.k, n, cover(p.c, p.r, n.range), next) - now });
     }
   }
   return opts.sort((a, b) => b.v / Math.max(1, b.full || b.cost) - a.v / Math.max(1, a.full || a.cost));
@@ -93,14 +104,14 @@ function spend(g, pts, o) {
   }
 }
 export function play(level, diff, o = {}) {
-  const g = TP.newGame({ level, diff, team: o.team || teamFor(level), hero: o.hero || heroFor(level), own: o.own || ownFor(level) }), pts = samples(g);
+  const g = TP.newGame({ level, diff, team: o.team || teamFor(level), hero: o.hero || heroFor(level), own: o.own || ownFor(level), tricks: o.tricks || tricksFor(level) }), pts = samples(g);
   let busy = 0, peak = 0, longest = 0;
   const log = [];
   while (!g.over) {
     spend(g, pts, o);
     const run = TP.saveRun(g);
     if (o.check) {
-      const twin = TP.newGame({ run: JSON.parse(JSON.stringify(run)), own: g.own });
+      const twin = TP.newGame({ run: JSON.parse(JSON.stringify(run)), own: g.own, tricks: g.tricks });
       assert.deepStrictEqual(TP.saveRun(twin), run, 'save round trip');
     }
     assert(TP.startWave(g)); assert(!TP.startWave(g), 'no double start');

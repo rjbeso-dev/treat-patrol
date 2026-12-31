@@ -111,7 +111,7 @@
     const pets = g.pets.filter(p => !TP.isHero(p.k)), sum = pets.reduce((n, p) => n + p.spent, 0), out = {};
     const pool = (30 + 2 * w) * (1 + g.level / 12) * (1 + .25 * g.diff);
     if (sum > 0) for (const p of pets) out[p.k] = (out[p.k] || 0) + pool * p.spent / sum;
-    for (const k in out) out[k] = Math.max(1, Math.round(out[k]));
+    for (const k in out) out[k] = Math.max(1, Math.round(out[k] * (1 + TP.trickSum(g.tricks, 'xp'))));
     return out;
   };
   // the first upgrade picks the path for good. Pets from older saves that hold both keep growing the taller one
@@ -149,7 +149,7 @@
   TP.helps = (to, k) => !TP.isHero(k) && (to.all || (to.sp ? TP.PETS[k].sp === to.sp : TP.groupOf(k) === to.g));
 
   // final numbers for a pet (up = [a, b]) or a hero (up = [level - 1])
-  TP.stats = (k, up) => {
+  TP.stats = (k, up, tricks) => {
     const d = TP.def(k), s = { dmg: d.dmg || 0, rate: d.rate || 0, every: d.every || 0, range: d.range || 0, splash: d.splash || 0, chain: d.chain || 0, multi: 1, roll: d.roll || 0, traps: d.traps || 0, cloudR: d.cloudR || 0, cloudT: d.cloudT || 0,
       coin: d.coin || 0, bonus: 0, life: 0, buff: d.buff || 0, haste: 0, slow: d.slow || 0, slowT: d.slowT || 1.2, stun: d.stun || 0, knock: 0, big: 1, see: !!d.see, air: !!d.air, any: false, hits: [], ty: d.ty, pierceArmor: !!d.pierceArmor };
     up = up || [0, 0];
@@ -157,7 +157,7 @@
       const i = up[0] || 0, H = TP.HEROLV;
       s.dmg *= H.dmg[i]; s.rate *= H.rate[i]; s.range += H.range[i];
       if (i >= 3) s.see = true; if (i >= 6) s.any = true; // from level 4 and level 7
-      return s;
+      return tricks ? TP.addTricks(s, k, tricks) : s;
     }
     TP.SKILLS[k].forEach((P, p) => { for (let i = 0; i < up[p]; i++) for (const [e, v] of Object.entries(P.t[i].e)) {
       if (e === 'dmg' || e === 'rate' || e === 'every' || e === 'big') s[e] *= v;
@@ -165,16 +165,16 @@
       else if (e === 'hits' || e === 'shareHits') s[e] = [...(s[e] || []), ...v];
       else if (typeof s[e] === 'number') s[e] += v; else s[e] = true;
     } });
-    return s;
+    return tricks ? TP.addTricks(s, k, tricks) : s;
   };
   // does an attack with these stats do nothing to a foe with these traits?
   TP.immune = (st, tr) => { if (st.any || !tr.length) return false; for (const t of tr) if (TP.TRAITS[t].not.includes(st.ty) && !st.hits.includes(t)) return true; return false; };
   // can this pet ever deal with a trait, given the tiers it has learned? 0 no, 1 with an upgrade, 2 right away
-  TP.counters = (k, trait, own) => {
+  TP.counters = (k, trait, own, tricks) => {
     const can = s => s.dmg > 0 && (trait === 'sneaky' ? s.see : !TP.immune(s, [trait]));
-    if (can(TP.stats(k))) return 2;
+    if (can(TP.stats(k, null, tricks))) return 2;
     if (TP.isHero(k)) return 1;
-    for (const p of [0, 1]) { const up = [0, 0]; for (let i = 1; i <= own[p]; i++) { up[p] = i; const s = TP.stats(k, up); if (can(s) || (trait === 'sneaky' && s.shareSee) || s.shareAny || (s.shareHits || []).includes(trait)) return 1; } }
+    for (const p of [0, 1]) { const up = [0, 0]; for (let i = 1; i <= own[p]; i++) { up[p] = i; const s = TP.stats(k, up, tricks); if (can(s) || (trait === 'sneaky' && s.shareSee) || s.shareAny || (s.shareHits || []).includes(trait)) return 1; } }
     return 0;
   };
   if (typeof module !== 'undefined') module.exports = TP;
