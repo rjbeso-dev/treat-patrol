@@ -6,7 +6,7 @@
   // ---- tuning ----
   const K = {
     hpWave: .09, hpWave2: .006,            // foe hp growth
-    lvl: [4.66,5.21,2.05,3.04,2.76,2.1,1.29,1.4,1.3,1.06,0.77,1.15,3.52,2.99,3.99,1.84,1.85,1.81,1.74,3.7,1.22,1.04,0.7,3.21,10.61,5,2.92,3.23,0.97,9.62,2.88,3.08,2.72,1.24,19.55,1.61,5.71,1.05,7.79,3.75,6.85,8.16,4.16,2.36,3.02,3.06,15.92,16.26,12.29,11.62,4.49,9.6,5.54,6.29,7.89,2.36,10.19,13.65,3.79,16.52,11.66,2.92,13.54,4.73,19.81,3,3.6,11.57,6.56,7.4,5.69,4.46,2.84,4.63,6.39,3.55,4.13,2.48,5.69,12.38,5.07,6,6.25,1.84,7.07,10.49,9.68,5.21,1.12,39.57,13.19,5.51,27.86,34.47,4.19,6.67,3.86,8.7,4.34,3.83],            // per level hp trim, from --fit
+    lvl: [2.56,3.05,1.85,2.3,1.52,1.67,1.42,1.25,1.43,0.72,0.79,1.1,2.65,2.59,3.12,2.02,1.79,1.4,1.72,3.19,1.03,1.09,0.75,3.29,10.43,3.37,2.46,3.54,0.98,5.6,2.39,2.3,2.87,1.07,12.37,1.29,3.5,0.85,8.54,3.29,7.54,7.84,4.06,2.6,3.32,2.89,17.51,17.89,11.06,12.05,3.61,10.56,6.02,6.92,6.13,2.19,6.85,15.02,3.36,10.37,9.97,2.36,12.84,4.56,7.95,2.75,3.41,11.22,4.92,5.11,3.28,2.61,1.93,4.48,3.65,2.67,4.09,2.68,5.51,12.26,5.02,5.35,6.88,2.02,7,10.52,10.65,5.04,1.23,32.84,9.99,6.06,30.65,33.37,4.19,6.59,4.25,9.57,4.77,4.21],            // per level hp trim, from --fit
     bud0: 13, budLevel: .55, budWave: 2.5, budWaveLevel: .037, // wave budget: how big the crowds are
     coin: .62,                                            // share of a foe's coins, as there are many of them
     bonus0: 18, bonusWave: 3,                             // wave end coins
@@ -171,7 +171,7 @@
   TP.petCost = (g, k) => { const c = TP.def(k).cost, cut = c ? sum(g, 'cheap', k) : 0; return cut ? lower(c, cut) : c; };
   const snap = g => ({
     v: 2, level: g.level, diff: g.diff, team: g.team.slice(), hero: g.hero,
-    coins: g.coins, lives: g.lives, wave: g.wave, over: g.over, t: g.t, ab: g.ab, ab2: g.ab2, hxp: g.hxp, nid: g.nid, dust: g.dust, gone: g.gone.slice(),
+    coins: g.coins, lives: g.lives, wave: g.wave, over: g.over, t: g.t, ab: g.ab, ab2: g.ab2, hxp: g.hxp, hx: 2, nid: g.nid, dust: g.dust, gone: g.gone.slice(),
     pets: g.pets.map(p => ({ id: p.id, k: p.k, c: p.c, r: p.r, up: p.up.slice(), mode: p.mode, face: p.face, spent: p.spent })),
   });
   TP.saveRun = g => JSON.parse(JSON.stringify(g.active ? g.safe : snap(g)));
@@ -186,15 +186,13 @@
       paths: buildPaths(level), spots, gone, props: spots.filter(p => !gone.includes(key(p.c, p.r))), // spots = every obstacle of the level, props = those still there
       coins: D.coins + TP.trickSum(T, 'coins'), lives: hearts, maxLives: hearts, wave: 0, waves: TP.LEVELS[level].waves,
       active: false, over: 0, t: 0, foes: [], pets: [], shots: [], clouds: [],
-      ab: TP.trickMax(T, 'awake') ? 0 : K.abStart, ab2: 0, hxp: TP.HEROLV.xp[Math.max(1, TP.trickMax(T, 'lead')) - 1], worth: 0, rage: 0, fx: [], next: K.first + TP.trickSum(T, 'first'), auto: !!o.auto,
+      ab: TP.trickMax(T, 'awake') ? 0 : K.abStart, ab2: 0, hxp: TP.HEROLV.xp[Math.max(1, TP.trickMax(T, 'lead')) - 1], rage: 0, fx: [], next: K.first + TP.trickSum(T, 'first'), auto: !!o.auto,
       own: o.own || null, // tiers learned in the skill tree, {id: [a, b]}; null means everything
       nid: 1, queue: [], qi: 0, wt: 0, strikes: null, safe: null,
     };
-    // what every foe of this level is worth together, so heroes grow at the same pace on short and long levels
-    let was = 0; for (let w = 0; w < g.waves; w++) { if (s && w === s.wave) was = g.worth; for (const e of schedule(level, w)) g.worth += worth(e.k); }
     if (s) {
       g.coins = s.coins; g.lives = s.lives; g.wave = s.wave; g.over = s.over || 0; g.t = s.t; g.ab = s.ab; g.nid = s.nid; g.ab2 = s.ab2 || 0; g.dust = s.dust || 0;
-      g.hxp = s.hxp === undefined ? (s.pets.some(p => TP.isHero(p.k)) ? was / g.worth * TP.HEROMAX : 0) : s.hxp; // saves from before heroes had xp
+      g.hxp = s.hxp === undefined ? (s.pets.some(p => TP.isHero(p.k)) ? s.wave / Math.max(g.waves, TP.HEROWAVES) * TP.HEROMAX : 0) : s.hx === 2 ? s.hxp : newSteps(s.hxp); // saves from before heroes had xp, or had other steps
       g.pets = s.pets.map(p => makePet(p));
       // maps can change between versions: whoever would sit on a road now is paid back in full
       g.pets = g.pets.filter(p => { if (toRoad(g, p.c + .5, p.r + .5) >= .6 && !g.props.some(q => Math.hypot(q.c - p.c, q.r - p.r) < .5)) return true; g.coins += p.spent; return false; }); if (g.wave) g.next = K.rest + 4;
@@ -203,10 +201,12 @@
     return g;
   };
   const worth = k => TP.FOES[k].cost + (TP.FOES[k].kids || []).reduce((n, q) => n + worth(q), 0);
+  const newSteps = x => { const A = TP.HEROOLD, B = TP.HEROLV.xp, i = A.filter(q => x >= q).length - 1; return i > 8 ? B[9] : B[i] + (x - A[i]) / (A[i + 1] - A[i]) * (B[i + 1] - B[i]); }; // same level, same part of the bar
+  function waveWorth(g) { if (!g.ww || g.ww[0] !== g.wave) g.ww = [g.wave, schedule(g.level, g.wave).reduce((n, e) => n + worth(e.k), 0) || 1]; return g.ww[1]; }
   // xp only counts while the hero is on patrol
   function growHero(g, n) {
     const h = g.pets.find(p => TP.isHero(p.k)); if (!h) return;
-    const was = TP.heroLevel(g.hxp); g.hxp += n / g.worth * TP.HEROMAX * (1 + sum(g, 'grow')); const now = TP.heroLevel(g.hxp);
+    const was = TP.heroLevel(g.hxp); g.hxp += n / waveWorth(g) * TP.HEROMAX / Math.max(g.waves, TP.HEROWAVES) * (1 + sum(g, 'grow')); const now = TP.heroLevel(g.hxp);
     if (now > was) { refresh(g); fx(g, { k: 'heroUp', x: h.c + .5, y: h.r + .5, pet: h, n: now }); }
   }
   const makePet = p => ({

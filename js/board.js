@@ -243,23 +243,23 @@
       switch (e.k) {
         case 'hit':
           if (!calm) spray(DOT, 3, x, y, 1.6, .24, .055, PR[e.pr] || '#fff');
-          sfx('shoot'); break;
+          sfx(TP.shotSound(e.pr)); break;
         case 'burst':
           if (e.pr === 'shuriken') addMark('cut', x, y, .8, .35, '#ffffff', Math.random() < .5 ? .75 : 2.35); // hero strikes
           else addMark('burst', x, y, e.r || .7, .28, PR[e.pr] || '#fff');
           if (!calm) spray(e.pr === 'snow' || e.pr === 'bone' ? FLUFF : STAR, 5, x, y, (e.r || .7) * 2.6, .34, .1, PR[e.pr] || '#fff');
-          sfx('shoot'); break;
+          sfx(TP.shotSound(e.pr)); break;
         case 'pulse':
           addMark(e.pr === 'slash' ? 'slash' : 'pulse', x, y, e.r || 1.7, e.pr === 'howl' ? .55 : .38, PR[e.pr] || CORAL);
-          sfx('bark'); break;
+          sfx(TP.shotSound(e.pr)); break;
         case 'beam':
           addMark('beam', x, y, e.wide ? 1 : 0, e.wide ? .3 : .2, PR[e.pr] || TOMATO, [e.x2, e.y2]);
           if (!calm) spray(SPARK, 3, e.x2, e.y2, 1.5, .28, .12, PR[e.pr] || TOMATO);
-          sfx('shoot'); break;
+          sfx(TP.shotSound(e.pr)); break;
         case 'chain': {
           const pts = (e.pts || []).map(p => Array.isArray(p) ? p : [p.x, p.y]);
           if (pts.length > 1) addMark('chain', x, y, 0, .24, PR.zap, pts);
-          sfx('shoot'); break;
+          sfx(TP.shotSound(e.pr)); break;
         }
         case 'pop': {
           const k = e.foe && e.foe.k || e.foe, big = TP.FOES[k] && TP.FOES[k].boss ? 2.4 : k === 'vacuum' ? 1.4 : 1;
@@ -282,7 +282,7 @@
           if (p) anims.set(p.id, { k: 'place', t: 0 });
           addMark('puff', x, y + .3, .55, .3, '#ffffff');
           spray(FLUFF, 6, x, y + .3, 1.5, .4, .1, '#ffffff');
-          sfx('place'); break;
+          sfx('place'); if (p) sfx(TP.def(p.k).sp === 'cat' ? 'meow' : 'woof'); break; // everyone says hello
         }
         case 'upgrade': {
           const p = e.pet && typeof e.pet === 'object' ? e.pet : g.pets.find(q => q.id === e.pet);
@@ -315,12 +315,12 @@
         case 'bossIn':
           if (!mq.matches) shake = .22;
           addMark('pulse', clamp(x, .5, W - .5), clamp(y, .5, H - .5), 2.4, .7, TOMATO);
-          sfx('wave'); break;
+          sfx('boss'); break;
         case 'bossAct':
           addText({ boss: 'Vroom!', bigduck: 'Quack!', pickle: 'Charge!', thunder: 'Boom!' }[e.foe] || '!', x, y - 1, BUTTER, .55);
           addMark('pulse', x, y, e.r, .6, e.foe === 'thunder' ? '#c8cdf0' : TOMATO);
           if (e.foe === 'thunder') { if (!calm) spray(SPARK, 10, x, y, 3, .6, .16, '#ffd34f'); wash('#dfe3ff', .35, .3); }
-          sfx('bark'); break;
+          sfx('boom'); break;
         case 'win': if (!mq.matches) party = 1.6; sfx('win'); break;
         case 'lose': wash(INK, .3, .9); sfx('lose'); break;
       }
@@ -328,30 +328,30 @@
     const tone = L => L.rain ? RAIN[Math.random() * RAIN.length | 0] : L.col;
     function lookFx(e, L, x, y, calm) {
       const bit = BITS[L.fx], big = L.t > 2, n = calm ? 0 : L.t;
-      if (e.k === 'hit') { for (let i = 0; i < Math.min(3, 1 + n); i++) spray(bit, 1, x, y, 1.7, .34, .07 + L.t * .012, tone(L)); sfx('shoot'); return true; }
+      if (e.k === 'hit') { for (let i = 0; i < Math.min(3, 1 + n); i++) spray(bit, 1, x, y, 1.7, .34, .07 + L.t * .012, tone(L)); sfx(TP.shotSound(e.pr)); return true; }
       if (e.k === 'burst') {
         const r = e.r || .7;
         addMark('burst', x, y, r, .3, L.col); if (big) addMark('pulse', x, y, r * 1.1, .4, L.t > 3 ? '#ffffff' : L.col);
         for (let i = 0; i < 3 + n; i++) spray(calm ? DOT : bit, 1, x, y, r * 2.8, .42, .1 + L.t * .012, tone(L));
-        sfx('shoot'); return true;
+        sfx(TP.shotSound(e.pr)); return true;
       }
       if (e.k === 'pulse') {
         const r = e.r || 1.7;
         addMark('pulse', x, y, r, .42 + L.t * .04, L.col); if (big) addMark('pulse', x, y, r * .62, .5, '#ffffff');
         spray(bit, calm ? 4 : 6 + L.t, x, y, r * 2.9, .55, .12 + L.t * .015, L.col); if (L.t > 3 && !calm) spray(SPARK, 5, x, y, r * 2.2, .5, .15, '#ffffff');
-        sfx('bark'); return true;
+        sfx(TP.shotSound(e.pr)); return true;
       }
       if (e.k === 'beam') {
         const d = Math.hypot(e.x2 - x, e.y2 - y) || 1, q = Math.min(.42, d * .5) / d, c = tone(L);
         addMark('beam', x + (e.x2 - x) * q, y + (e.y2 - y) * q, e.wide ? 1 : 0, (e.wide ? .32 : .22) + L.t * .02, c, [e.x2, e.y2, L.beam, L.t]);
         if (L.t > 2) addMark('burst', e.x2, e.y2, .3 + L.t * .06, .26, c);
         if (!calm) spray(bit, 2 + L.t, e.x2, e.y2, 1.9, .38, .1 + L.t * .012, c);
-        sfx('shoot'); return true;
+        sfx(TP.shotSound(e.pr)); return true;
       }
       if (e.k === 'chain') {
         const pts = e.pts || []; if (pts.length > 1) addMark('chain', x, y, L.chain, .2 + L.t * .03, L.col, pts);
         if (!calm) for (const p of pts.slice(1, 5)) spray(SPARK, 2, p[0], p[1], 1.6, .32, .1 + L.t * .01, L.col);
-        sfx('shoot'); return true;
+        sfx(TP.shotSound(e.pr)); return true;
       }
       if (e.k === 'coin' && !calm) spray(bit, 3 + L.t, x, y - .2, 2, .6, .1 + L.t * .012, L.col, 2.5);
       return false;

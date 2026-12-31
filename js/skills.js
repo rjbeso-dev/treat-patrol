@@ -141,12 +141,13 @@
   // like Bloons: one path can go all the way, the other stops at TP.SIDE upgrades. Very old saves with two tall paths keep growing the taller one
   TP.SIDE = 2;
   TP.tierOpen = (up, path) => { const n = up[path], m = up[1 - path] || 0; return n < TP.TIERS && (n < TP.SIDE || m <= TP.SIDE || n > m || (n === m && !path)); };
-  /* Heroes start every level at level 1 and grow to 10 with the xp of beaten foes. All foes of a level together are worth TP.HEROMAX xp.
+  /* Heroes start every level at level 1 and grow to 10 with the xp of beaten foes. Like in Bloons the pace is steady:
+     every wave is worth the same, TP.HEROMAX over the waves of the level, and short levels (under TP.HEROWAVES) do not reach the top.
      Skills come at 1, 3, 5, 7 and 10: a power, a buff, a second power, another buff, and the final form.
      to = who a buff helps: sp (cat or dog), g (group) or all. e = dmg, rate, range (added), see, hits. pic = the face shown for it.
      b = the second power: it lands on the n biggest crowds, r wide. t = seconds a cloud stays. */
-  TP.HEROMAX = 2000;
-  TP.HEROLV = { xp: [0, 20, 60, 130, 230, 360, 530, 740, 980, 1260], dmg: [1, 1.35, 1.75, 2.15, 2.6, 3.1, 3.7, 4.2, 4.7, 5.4], rate: [1, 1.03, 1.06, 1.1, 1.13, 1.17, 1.2, 1.24, 1.27, 1.32], range: [0, 0, .1, .2, .3, .3, .4, .5, .5, .6] };
+  TP.HEROMAX = 2000; TP.HEROWAVES = 16; TP.HEROOLD = [0, 20, 60, 130, 230, 360, 530, 740, 980, 1260]; // HEROOLD = the steps before 31 Dec 2026, for saved levels
+  TP.HEROLV = { xp: [0, 80, 300, 540, 760, 970, 1190, 1410, 1630, 1850], dmg: [1, 1.35, 1.75, 2.15, 2.6, 3.1, 3.7, 4.2, 4.7, 5.4], rate: [1, 1.03, 1.06, 1.1, 1.13, 1.17, 1.2, 1.24, 1.27, 1.32], range: [0, 0, .1, .2, .3, .3, .4, .5, .5, .6] };
   const HS = (n1, d1, to1, e1, pic1, n2, d2, cd, b, n3, d3, to3, e3, pic3, n4, d4) => [
     { at: 1, act: 0 }, { at: 3, n: n1, d: d1, to: to1, e: e1, pic: pic1 }, { at: 5, act: 1, n: n2, d: d2, cd, b }, { at: 7, n: n3, d: d3, to: to3, e: e3, pic: pic3 }, { at: 10, n: n4, d: d4, top: 1 }];
   TP.HEROSKILLS = {

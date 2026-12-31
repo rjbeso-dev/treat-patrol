@@ -6,7 +6,7 @@ fs.mkdirSync(out, { recursive: true });
 const TYPE = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
 const web = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0].replace(/\/$/, '/index.html')); if (!f.startsWith(root) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'text/plain', 'cache-control': 'no-store' }); r.end(fs.readFileSync(f)); }).listen(0);
 await new Promise(ok => web.once('listening', ok)); const url = `http://localhost:${web.address().port}/`;
-const home = fs.mkdtempSync(path.join(os.tmpdir(), 'look-')), chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--no-first-run', '--mute-audio', '--hide-scrollbars', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'look-')), chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--autoplay-policy=no-user-gesture-required', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const wsUrl = await new Promise(ok => { let s = ''; chrome.stderr.on('data', d => { s += d; const m = s.match(/ws:\/\/\S+/); if (m) ok(m[0]); }); });
 const ws = new WebSocket(wsUrl); await new Promise(ok => { ws.onopen = ok; });
 let id = 0; const wait = {}, on = {}; ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { const w = wait[m.id]; delete wait[m.id]; m.error ? w[1](new Error(m.error.message)) : w[0](m.result); } else if (on[m.sessionId]) on[m.sessionId](m); };

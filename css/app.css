@@ -176,11 +176,6 @@ dialog .top h2 { padding-top: 7px; }
 .foerow { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* settings */
-.set { display: flex; align-items: center; justify-content: space-between; gap: 32px; min-height: 52px; width: 100%; font-weight: 800; text-align: left; }
-.switch { width: 54px; height: 32px; border-radius: 99px; border: 2.5px solid var(--line); background: var(--mute); position: relative; flex: none; transition: background .15s; }
-.switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 21px; height: 21px; border-radius: 50%; background: #fff; border: 2.5px solid var(--line); transition: transform .15s; }
-[aria-checked=true] > .switch { background: var(--coral); }
-[aria-checked=true] > .switch::after { transform: translateX(22px); }
 .saved { font-size: 13px; color: var(--ink2); margin-top: 16px; }
 
 /* game */
@@ -631,3 +626,24 @@ dialog .top h2 { padding-top: 7px; }
 .clearit.low::after { bottom: auto; top: -8px; transform: rotate(225deg); }
 .clearit .cost { display: flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 99px; background: var(--butter); position: static; margin: 0; } .clearit .cost svg { width: 18px; height: 18px; }
 .clearit.poor .cost { background: var(--mute); color: var(--ink2); }
+.dial { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; padding: 12px 0 6px; font-weight: 800; font-size: 17px; }
+.dial output { font: 800 18px/1 var(--title); min-width: 42px; text-align: right; }
+.dial input { grid-column: 1 / -1; -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; touch-action: pan-y; }
+.dial input::-webkit-slider-runnable-track { height: 16px; border-radius: 99px; border: 2.5px solid var(--line); background: linear-gradient(90deg, var(--coral) calc(14px + (100% - 28px) * var(--v) / 100), var(--mute) 0); }
+.dial input::-moz-range-track { height: 11px; border-radius: 99px; border: 2.5px solid var(--line); background: linear-gradient(90deg, var(--coral) calc(14px + (100% - 28px) * var(--v) / 100), var(--mute) 0); }
+.dial input::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -9.5px; border-radius: 50%; background: #fff; border: 2.5px solid var(--line); box-shadow: 0 2px 0 var(--line); }
+.dial input::-moz-range-thumb { width: 25px; height: 25px; border-radius: 50%; background: #fff; border: 2.5px solid var(--line); box-shadow: 0 2px 0 var(--line); }
+.row.keep { margin-top: 14px; }
+.saves { display: grid; gap: 12px; margin-top: 14px; }
+.saveat { display: flex; align-items: center; gap: 8px; min-height: 72px; padding: 10px; border: 2.5px solid var(--line); border-radius: 18px; background: #fff; }
+.saveat.none { border-style: dashed; background: none; }
+.saveat .pic { width: 48px; height: 48px; flex: none; display: grid; place-items: center; font: 800 22px/1 var(--title); }
+.saveat .txt { flex: 1; min-width: 0; display: grid; gap: 4px; } .saveat .txt b { font: 800 16px/1.15 var(--title); } .saveat small { font-size: 13px; font-weight: 700; color: var(--ink2); } .saveat small svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px; }
+.saveat .btn { flex: none; min-height: 44px; padding: 6px 13px; font-size: 15px; }
+.saveat.ask { display: grid; gap: 10px; background: var(--butter); } .saveat.ask p { margin: 0; font-weight: 700; }
+*, *::before, *::after { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; } /* a long press does nothing */
+.saveat .acts { display: flex; gap: 8px; flex: none; }
+.saveat:not(.none):not(.ask) { flex-wrap: wrap; } .saveat:not(.none):not(.ask) .txt { flex: 1 1 calc(100% - 60px); } .saveat:not(.none) .acts { margin-left: auto; }
+dialog .saved { text-align: center; }
+@media (max-height: 480px) { dialog.center .col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } dialog.center .col .btn { min-width: 0; padding-left: 12px; padding-right: 12px; } dialog.center .col > :first-child { grid-column: 1 / -1; justify-self: center; } }
+.saveat small { display: flex; align-items: center; } .saveat small svg { flex: none; display: block; }

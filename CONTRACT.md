@@ -103,7 +103,7 @@ Screens (home, map, pets, game), dialogs, HUD, tray, loop, save and sync. App ow
 - `node tools/campaign.mjs diff 100 seed 2` plays as a casual player. Hearts lost should climb and nobody should get stuck.
 
 ## Music, Skills screen and hero button
-- `js/audio.js`: `TP.music(tune, key)` picks `home`, `play` or `boss`; `TP.setMusic(on)`. Tunes are notes in `TUNES`, played live, no audio files. `MUSIC` is the volume and stays below the pop and bark effects. `TP.setMuted` silences both. Saves hold `music` (missing means on).
+- `js/audio.js`: everything is played live, no audio files. `TP.music(tune, key)` picks `home`, `play` or `boss` (`TUNES`: tune, chords, bpm; bass, chords, drums and fills are added by `playOn`). `TP.setVolume` and `TP.setMusic` take 0 to 100, 50 is the default. `TP.shotSound(pr)` gives the sound of an attack. Cats meow and dogs bark when placed; foes popped in a row climb a scale.
 - Skills screen: `.squad` shows all 20 pets, one tap picks one; a locked pet opens its card.
 - In a level the hero is `.herobtn` inside `.heropod` at the bottom left: drag it to place the hero. The five skills are always visible, fanned around it on a quarter round wooden panel tucked into the screen corner (`.heropod::before`; bottom right on sideways screens where the board fills the left) (`.orbs`; `.ab` and `.ab.two` are the powers, `.perk` the rest). Tapping the hero shows `.tools` (target and Move).
 - Skills are learned only outside a level. `g.own` is a copy of the skill tree taken when the level starts, saved as `run.own`; runs saved before that use the tree at the time they are resumed.
@@ -137,3 +137,7 @@ iOS 26 and later blur what lies under the status bar unless a fixed, full width,
 - The bot plans whole paths; with `focus: 8` it saves up for legends. `--fit` tunes against the stronger of the two.
 - Hero names: Boop (`captain`), Wam (`luna`), Shukshuk (`bark`), Mango (`shadow`), Raya (`queen`), Anya (`sue`), Walter (`miso`), Berta (`puff`), Ryu (`ryu`). The ids never change, saves use them. The Shiba with the id `mango` is called Kiko, so the hero can be Mango.
 - Boop is a golden retriever and Labrador mix. Wam is a tilapia tabby: gray brown with dark stripes.
+- `state.vol` (1 to 100), `state.sound` (false = volume 0) and `state.mus` (0 to 100). There is no speaker button, only Settings.
+- Three manual saves live in `treat-patrol-saves` (`openSaves`): copies of the whole state. Loading one raises `gen`, so the account copy follows. Reset progress leaves them alone.
+- Long press does nothing anywhere: no menu, selection or dragging.
+- Hero xp: every wave is worth the same (`TP.HEROMAX` over the waves, at least `TP.HEROWAVES`), shared by what its foes are worth. Level 10 comes in the last waves; levels with under 15 waves end lower. Saved runs without `hx: 2` are moved to the new steps at the same level.

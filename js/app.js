@@ -19,8 +19,6 @@
     star0: `<path stroke="#b99e97" stroke-width="2" stroke-linejoin="round" fill="#f3e4df" d="${STAR}"/>`,
     lock: `<path d="M7.500 11V8a4.500 4.500 0 0 1 9 0v3" fill="none" ${O}/><rect ${O} fill="#ffe08a" x="4.500" y="10.500" width="15" height="10.500" rx="3"/><path d="M12 14.500v2.500" ${O}/>`,
     gear: `<path ${O} fill="#ffe08a" d="M10 2.500h4l.6 2.700 2 .9 2.400-1.500 2.600 2.900-1.600 2.200.6 2.100 2 1v3l-2.700.7-1 1.800 1 2.300-3 1.900-1.900-1.900h-2l-1.900 1.900-3-1.900 1-2.300-1-1.800-2.700-.7v-3l2-1 .6-2.100L4.400 7.500 7 4.600l2.400 1.500z" transform="translate(0 -.2)"/><circle ${O} cx="12" cy="12" r="3" fill="#fff"/>`,
-    sound: `<path ${O} fill="#ffe08a" d="M3.500 9.500h3.700L12 5v14l-4.800-4.500H3.500z"/><path ${O} fill="none" d="M15.500 9.200c1.500 1.600 1.500 4 0 5.600M18.300 6.500c3.200 3 3.200 8 0 11"/>`,
-    mute: `<path ${O} fill="#f3e4df" d="M3.500 9.500h3.700L12 5v14l-4.800-4.500H3.500z"/><path ${O} d="M16 9.500l5 5M21 9.500l-5 5"/>`,
     pause: `<path d="M8.500 6v12M15.500 6v12" ${L} stroke-width="4.500"/>`,
     close: `<path d="M6 6l12 12M18 6L6 18" ${L}/>`,
     back: `<path d="M14.500 5l-7 7 7 7" ${L}/>`,
@@ -129,7 +127,7 @@
       pets.push({ id: nid++, k: q.k, c: q.c, r: q.r, up: cleanUp(q), mode: ['first', 'last', 'close', 'strong'].includes(q.mode) ? q.mode : 'first', face: q.face === -1 ? -1 : 1, spent: num(q.spent, 0, 1e5) });
     }
     const tricks = TP.cleanTricks(r.tricks, 1e4), data = { v: 2, level: r.level, diff: r.diff, team, hero: r.hero, coins: num(s.coins, 0, 1e6), lives: Math.round(num(s.lives, 1, TP.DIFF[r.diff].lives + TP.trickSum(tricks, 'lives'))),
-      wave: s.wave, over: 0, t: num(s.t, 0, 1e7), ab: num(s.ab, 0, 120), ab2: num(s.ab2, 0, 120), hxp: Number.isFinite(s.hxp) ? clamp(s.hxp, 0, 1e5) : undefined, nid, dust: num(s.dust, 0, 1), pets, gone: Array.isArray(s.gone) ? s.gone.filter(q => typeof q === 'string' && /^\d{1,2},\d{1,2}$/.test(q)).slice(0, 40) : [] };
+      wave: s.wave, over: 0, t: num(s.t, 0, 1e7), ab: num(s.ab, 0, 120), ab2: num(s.ab2, 0, 120), hxp: Number.isFinite(s.hxp) ? clamp(s.hxp, 0, 1e5) : undefined, hx: s.hx === 2 ? 2 : 0, nid, dust: num(s.dust, 0, 1), pets, gone: Array.isArray(s.gone) ? s.gone.filter(q => typeof q === 'string' && /^\d{1,2},\d{1,2}$/.test(q)).slice(0, 40) : [] };
     return { level: r.level, diff: r.diff, team, hero: r.hero, own: plain(r.own) ? cleanTree(r.own) : undefined, tricks, data };
   }
   function cleanTree(o) {
@@ -159,7 +157,7 @@
       v: 1, gen: isInt(o.gen, 0, 1e9) ? o.gen : 0, stars, tree, xp: cleanXP(o.xp, tree), pals: cleanPals(o.pals, stars), hired,
       gifts: cleanGifts(o.gifts, o.hired, hired), earned: isInt(o.earned, 0, 1e7) ? o.earned : backPay(stars),
       team: team.length ? team : ['mochi', 'biscuit'], hero: own(TP.HEROES, o.hero) ? o.hero : 'captain',
-      diff: isInt(o.diff, 0, 2) ? o.diff : 1, sound: o.sound !== false, music: o.music !== false, speed: isInt(o.speed, 1, 3) ? o.speed : 1,
+      diff: isInt(o.diff, 0, 2) ? o.diff : 1, sound: o.sound !== false, vol: isInt(o.vol, 1, 100) ? o.vol : 50, mus: isInt(o.mus, 0, 100) ? o.mus : o.music === false ? 0 : 50, speed: isInt(o.speed, 1, 3) ? o.speed : 1,
       met: cleanMet(o.met), hints: o.hints === true, run: cleanRun(o.run), tricks: TP.cleanTricks(o.tricks, TP.trickPoints(stars)), tv: isInt(o.tv, 0, 1e9) ? o.tv : 0, // tv counts changes, so the newest set wins between devices
     };
   }
@@ -292,34 +290,77 @@
   function outside(el, e) { const r = el.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; }
   const closeAll = () => { while (dialogs.length) dialogs[dialogs.length - 1].close(true); };
 
-  function toggle(label, get, set) {
-    const b = h('button.set', { role: 'switch', 'aria-checked': String(get()), onclick: () => { set(!get()); b.setAttribute('aria-checked', String(get())); } }, h('span', null, label), h('span.switch'));
-    return b;
+  // a 0 to 100 slider: heard while it moves, saved when it is let go
+  function dial(label, get, set) {
+    const n = h('output', null, String(get())), i = h('input', { type: 'range', min: '0', max: '100', step: '1', 'aria-label': label, style: { '--v': get() } });
+    i.value = get();
+    i.addEventListener('input', () => { set(+i.value); n.textContent = i.value; i.style.setProperty('--v', i.value); });
+    i.addEventListener('change', () => { persist(); sfx('tap'); });
+    return h('label.dial', null, h('span', null, label), n, i);
   }
-  function setMusic(v) { state.music = v; try { TP.setMusic(v); } catch (e) { /* no audio */ } persist(); }
+  function setMusic(v) { state.mus = v; try { TP.setMusic(v); } catch (e) { /* no audio */ } }
+  // 0 is off, the last volume is kept
+  function setVolume(v) { if (v) state.vol = v; state.sound = v > 0; try { TP.setVolume(state.vol); TP.setMuted(!v); } catch (e) { /* no audio */ } }
   // each world plays the tune in its own key
   function tune(name, level) { try { TP.music(name, level === undefined ? 0 : [0, 2, -3, 3, -1, 4, -2, 1, 5, -4, 2, -3][TP.LEVELS[level].w % 12]); } catch (e) { /* no audio */ } }
-  function setSound(v) { state.sound = v; try { TP.setMuted(!v); } catch (e) { /* no audio */ } persist(); }
   function openSettings() {
     const zone = h('div', { style: { 'margin-top': '14px' } });
-    const idle = () => zone.replaceChildren(btn('', 'Reset progress', () => {
+    const idle = () => zone.replaceChildren(h('.row', null, btn('', 'Reset progress', () => {
       zone.replaceChildren(h('.note', { role: 'group', 'aria-label': 'Reset progress' },
-        h('p', null, h('b', null, 'Start over? '), 'All stars, treats, XP, skills, friends and the saved level will be cleared.'),
+        h('p', null, h('b', null, 'Start over? '), 'All stars, treats, XP, skills, friends and the level you are in will be cleared. Your 3 saves stay.'),
         h('.row', { style: { 'margin-top': '12px' } }, btn('butter', 'Keep playing', idle), btn('', 'Clear it all', reset))));
       zone.querySelector('button').focus(); zone.scrollIntoView({ block: 'nearest' });
-    }));
+    })));
     const reset = () => {
       const keep = state;
-      state = clean({ gen: keep.gen + 1, sound: keep.sound, music: keep.music, speed: keep.speed });
+      state = clean({ gen: keep.gen + 1, sound: keep.sound, vol: keep.vol, mus: keep.mus, speed: keep.speed });
       sync.reset = !!(window.claude && window.claude.use) && sync.last === null;
       leaveGame(true); closeAll(); persist(); go('home'); say('Progress cleared');
     };
     idle();
     dialog({ title: 'Settings', onclose: () => { if (screen === 'home') go('home'); } },
-      toggle('Sound', () => state.sound, setSound),
-      toggle('Music', () => state.music, setMusic),
+      dial('Volume', () => (state.sound ? state.vol : 0), setVolume),
+      dial('Music', () => state.mus, setMusic),
+      h('.row.keep', null, btn('butter', 'Save or load', openSaves)),
       zone, h('p.saved'));
     paintSaved();
+  }
+
+  /* ---------- the three saves ---------- */
+  // each one is a copy of the whole game. They live next to the automatic save, on this device
+  const SAVES = KEY + '-saves';
+  function readSaves() {
+    let a = []; try { a = JSON.parse(localStorage.getItem(SAVES)) || []; } catch (e) { /* none yet */ }
+    return [0, 1, 2].map(i => (Array.isArray(a) && plain(a[i]) && plain(a[i].state) ? { at: Number.isFinite(a[i].at) ? a[i].at : 0, state: clean(a[i].state) } : null));
+  }
+  function openSaves() {
+    const list = h('.saves'), word = h('p.sub', { role: 'status' }, 'The game also saves by itself after every wave.');
+    const day = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    let ask = null; // { i, what } while a save waits for a yes
+    const save = i => {
+      keepRun();
+      const all = readSaves(); all[i] = { at: Date.now(), state };
+      try { localStorage.setItem(SAVES, JSON.stringify(all)); word.textContent = `Saved in ${i + 1}`; sfx('unlock'); } catch (e) { word.textContent = 'This browser is not keeping saves'; }
+      ask = null; paint();
+    };
+    const load = i => {
+      const q = readSaves()[i], keep = state; if (!q) return;
+      state = clean({ ...q.state, gen: keep.gen + 1, sound: keep.sound, vol: keep.vol, mus: keep.mus, speed: keep.speed }); // the newer count makes the account copy follow
+      sync.reset = !!(window.claude && window.claude.use) && sync.last === null;
+      leaveGame(true); closeAll(); persist(); go('home'); say('Game loaded');
+    };
+    const paint = () => list.replaceChildren(...readSaves().map((q, i) => {
+      const s = q && q.state, stars = s ? Object.values(s.stars).reduce((a, b) => a + b, 0) : 0;
+      let next = 0; if (s) while (next < LAST && [0, 1, 2].some(d => s.stars[next + '-' + d])) next++;
+      if (ask && ask.i === i) return h('.saveat.ask', null, h('p', null, ask.what === 'load' ? 'Load this save? The game you are playing now will be replaced.' : 'Replace this save with your game now?'),
+        h('.row', null, btn('butter', 'Cancel', () => { ask = null; paint(); }), btn('go', ask.what === 'load' ? 'Load' : 'Replace', () => (ask.what === 'load' ? load : save)(i))));
+      return h('.saveat' + (s ? '' : '.none'), null, h('span.pic', null, s ? petPic(s.hero, 48) : String(i + 1)),
+        h('span.txt', null, h('b', null, s ? (s.run ? `Level ${s.run.level + 1}, wave ${s.run.data.wave + 1}` : `Level ${next + 1}`) : `Save ${i + 1}`), h('small', null, s ? [svg('star'), `${stars}, ${day(q.at)}`] : 'Empty')), h('span.acts', null,
+        btn('butter', 'Save', () => { if (s) { ask = { i, what: 'save' }; paint(); } else save(i); }, { 'aria-label': `Save in ${i + 1}` }),
+        s && btn('go', 'Load', () => { ask = { i, what: 'load' }; paint(); }, { 'aria-label': `Load save ${i + 1}` })));
+    }));
+    paint();
+    dialog({ title: 'Save game' }, word, list);
   }
 
   /* ---------- screens ---------- */
@@ -346,13 +387,9 @@
     const run = savedRun();
     homeCv = h('canvas', { 'aria-hidden': 'true' });
     homeCv.t0 = -1;
-    const snd = icoBtn(state.sound ? 'sound' : 'mute', 'Sound', () => {
-      setSound(!state.sound); snd.replaceChildren(svg(state.sound ? 'sound' : 'mute')); snd.setAttribute('aria-pressed', String(state.sound));
-    });
-    snd.setAttribute('aria-pressed', String(state.sound));
     mount(h('main.screen.home', null, homeCv,
       h('.title', null, h('h1', null, 'Treat Patrol'), h('p', null, 'Cats and dogs guard the treat bowl')),
-      h('.corner', null, snd, icoBtn('gear', 'Settings', openSettings)),
+      h('.corner', null, icoBtn('gear', 'Settings', openSettings)),
       h('.menu', null,
         run ? btn('go.big', `Continue level ${run.level + 1}`, () => resume(run)) : btn('go.big', 'Play', () => totalStars() ? go('map') : openPrep(0)),
         (run || totalStars() > 0) && run && btn('butter', 'Level map', () => go('map')),
@@ -780,7 +817,7 @@
       },
       onPick(p) { if (game === S) { const was = S.picked; S.picked = p || null; if (p) S.menu = TP.isHero(p.k); else if (was && TP.isHero(was.k)) S.menu = false; if (S.sel) { S.sel = null; S.B.select(null); if (p) S.picked = p; } S.sig = S.traySig = ''; } },
       onProp(o) { if (game === S) showClear(S, o); },
-      onBadPlace(why) { if (game === S) toast(badPlace(why, S)); },
+      onBadPlace(why) { if (game === S) { sfx('no'); toast(badPlace(why, S)); } },
     });
     S.B.setGame(g);
     keepRun(); paintGame();
@@ -828,7 +865,7 @@
     if (TP.isHero(k) && heroOut(g)) { // the round button shows who to target and Move
       const open = !game.menu; sfx('tap'); if (game.picked) closePicked(); game.menu = open; game.sig = ''; return;
     }
-    if (price(k) > g.coins) { sfx('tap'); return toast(`${TP.def(k).n} needs ${Math.ceil(price(k) - g.coins)} more coins`); }
+    if (price(k) > g.coins) { sfx('no'); return toast(`${TP.def(k).n} needs ${Math.ceil(price(k) - g.coins)} more coins`); }
     sfx('tap'); select(game.sel === k ? null : k);
   }
   function makeCard(S, k, i) {
@@ -1061,7 +1098,7 @@
     const d = dialog({ cls: 'center', x: false, title: 'Paused' },
       h('p.sub', { style: { 'margin-top': '6px' } }, g.active ? 'If you leave now, you come back at the start of this wave.' : 'Your spot is saved.'),
       h('.col', null, btn('go', 'Resume', () => d.close()), btn('', 'Restart level', () => { d.close(true); leaveGame(true); state.team = [...g.team]; state.hero = g.hero; startLevel(g.level, g.diff); }),
-        btn('', 'Settings', openSettings), btn('', 'Level map', () => { d.close(true); go('map'); })));
+        btn('', 'Save game', openSaves), btn('', 'Settings', openSettings), btn('', 'Level map', () => { d.close(true); go('map'); })));
   }
 
   /* ---------- loop and input ---------- */
@@ -1096,6 +1133,10 @@
     else if (e.key === 'p' || e.key === 'P') openPause();
     else if (e.key === 'Escape') { if (game.clear) showClear(game, null); else if (game.sel) select(null); else if (game.picked || game.menu) closePicked(); else openPause(); }
   });
+  // a long press opens nothing: no menu, no text selection, no saving of pictures
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('selectstart', e => e.preventDefault());
+  document.addEventListener('dragstart', e => e.preventDefault());
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (game) { keepRun(); openPause(); } }
     else if (sync.doc && Date.now() - sync.seen > 60000) runSync();
@@ -1106,7 +1147,7 @@
 
   function start(data) {
     data = data || {};
-    try { TP.setMuted(!state.sound); TP.setMusic(state.music); } catch (e) { /* no audio */ }
+    try { TP.setVolume(state.vol); TP.setMuted(!state.sound); TP.setMusic(state.mus); } catch (e) { /* no audio */ }
     tune('home');
     const back = cleanRun(data.run);
     if (back && data.screen === 'game') { state.run = back; resume(back); }
