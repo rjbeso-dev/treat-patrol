@@ -161,7 +161,7 @@
       v: 1, gen: isInt(o.gen, 0, 1e9) ? o.gen : 0, stars, tree, xp: cleanXP(o.xp, tree), pals: cleanPals(o.pals, stars), hired,
       gifts: cleanGifts(o.gifts, o.hired, hired), earned: isInt(o.earned, 0, 1e7) ? o.earned : backPay(stars),
       team: team.length ? team : ['mochi', 'biscuit'], hero: own(TP.HEROES, o.hero) ? o.hero : 'captain',
-      diff: isInt(o.diff, 0, 2) ? o.diff : 1, sound: o.sound !== false, speed: isInt(o.speed, 1, 3) ? o.speed : 1,
+      diff: isInt(o.diff, 0, 2) ? o.diff : 1, sound: o.sound !== false, music: o.music !== false, speed: isInt(o.speed, 1, 3) ? o.speed : 1,
       met: cleanMet(o.met), hints: o.hints === true, run: cleanRun(o.run),
     };
   }
@@ -296,6 +296,9 @@
     const b = h('button.set', { role: 'switch', 'aria-checked': String(get()), onclick: () => { set(!get()); b.setAttribute('aria-checked', String(get())); } }, h('span', null, label), h('span.switch'));
     return b;
   }
+  function setMusic(v) { state.music = v; try { TP.setMusic(v); } catch (e) { /* no audio */ } persist(); }
+  // each world plays the tune in its own key
+  function tune(name, level) { try { TP.music(name, level === undefined ? 0 : [0, 2, -3, 3, -1, 4, -2, 1, 5, -4, 2, -3][TP.LEVELS[level].w % 12]); } catch (e) { /* no audio */ } }
   function setSound(v) { state.sound = v; try { TP.setMuted(!v); } catch (e) { /* no audio */ } persist(); }
   function openSettings() {
     const zone = h('div', { style: { 'margin-top': '14px' } });
@@ -307,13 +310,14 @@
     }));
     const reset = () => {
       const keep = state;
-      state = clean({ gen: keep.gen + 1, sound: keep.sound, speed: keep.speed });
+      state = clean({ gen: keep.gen + 1, sound: keep.sound, music: keep.music, speed: keep.speed });
       sync.reset = !!(window.claude && window.claude.use) && sync.last === null;
       leaveGame(true); closeAll(); persist(); go('home'); say('Progress cleared');
     };
     idle();
     dialog({ title: 'Settings', onclose: () => { if (screen === 'home') go('home'); } },
       toggle('Sound', () => state.sound, setSound),
+      toggle('Music', () => state.music, setMusic),
       zone, h('p.saved'));
     paintSaved();
   }
@@ -326,7 +330,7 @@
     const now = game ? 'map' : screen;
     if (!back && (name === 'pets' || name === 'skills') && now !== name && !(name === 'pets' && now === 'skills')) from[name] = now;
     if (name === 'game') { if (!game) { const r = savedRun(); if (r) return resume(r); name = 'map'; } else return; }
-    leaveGame();
+    leaveGame(); tune('home');
     screen = name;
     ({ home: showHome, map: showMap, pets: showPets, skills: showSkills }[name] || showHome)();
   }
@@ -518,9 +522,14 @@
     screen = 'skills';
     const mates = TP.GROUPS.flatMap(q => q.pets).filter(unlocked);
     if (!mates.includes(skillPet)) skillPet = mates.find(ready) || 'mochi';
-    const scene = h('canvas.scene', { 'aria-hidden': 'true' }), page = h('.skillpage');
+    const scene = h('canvas.scene', { 'aria-hidden': 'true' }), page = h('.skillpage'), box = h('.detail');
     const bestWay = () => { const t = state.tree[skillPet], can = p => t[p] < TP.TIERS && TP.skillXP(t[p]) <= xpOf(skillPet); return can(0) !== can(1) ? (can(0) ? 0 : 1) : t[1] > t[0] && t[1] < TP.TIERS || t[0] === TP.TIERS ? 1 : 0; };
-    const turn = n => { skillPet = mates[(mates.indexOf(skillPet) + n + mates.length) % mates.length]; skillWay = bestWay(); shown = null; paint(); page.scrollTop = 0; if (!calm.matches && page.animate) page.animate([{ transform: `translateX(${n * 40}px)`, opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'ease-out' }); };
+    const meet = k => { if (k === skillPet) return; skillPet = k; skillWay = bestWay(); shown = null; paint(); page.scrollTop = 0; say(TP.def(k).n); if (!calm.matches) for (const el of box.children) if (el.animate) el.animate([{ transform: 'translateY(8px)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'ease-out' }); };
+    const turn = n => meet(mates[(mates.indexOf(skillPet) + n + mates.length) % mates.length]); // swipes
+    // everyone at once: tap a friend to see their skills, tap a locked one to see how to meet them
+    const squad = h('nav.squad', { 'aria-label': 'All pets' }, TP.GROUPS.map((q, g) => h('section', { style: { '--tone': HUE[g] } }, h('h3', null, q.n), h('.faces', null, q.pets.map(k => { const have = unlocked(k);
+      return h('button.mate' + (have ? '' : '.shut'), { 'data-k': k, onclick: () => (have ? meet(k) : openPet(k)) }, petPic(k, 46, !have), h('b', null, TP.def(k).n), have ? h('i.dot') : svg('lock', 'lock')); })))));
+    const paintSquad = () => { for (const b of squad.querySelectorAll('.mate')) { const k = b.dataset.k, have = mates.includes(k), up = have && ready(k); b.classList.toggle('up', up); if (have) b.setAttribute('aria-pressed', String(k === skillPet)); b.setAttribute('aria-label', TP.def(k).n + (!have ? ', locked' : up ? ', can learn a skill' : '')); b.title = TP.def(k).n; } };
     function step(k, p, i) {
       const u = TP.SKILLS[k][p].t[i], at = state.tree[k][p], has = i < at, now = i === at, cost = TP.skillXP(i), have = xpOf(k), can = now && have >= cost, tr = beats(u.e);
       return h('li.step' + (has ? '.has' : now ? '.now' : '.far') + (can ? '.can' : ''), null,
@@ -542,16 +551,15 @@
     const pips = n => h('span.pips', { role: 'img', 'aria-label': `${n} of ${TP.TIERS} learned` }, [0, 1, 2, 3].map(q => h('i' + (q < n ? '.on' : ''))));
     function paint() {
       const k = skillPet, d = TP.def(k), t = state.tree[k], P = TP.SKILLS[k], g = TP.groupOf(k), can = p => t[p] < TP.TIERS && TP.skillXP(t[p]) <= xpOf(k);
-      const arrow = (n, label) => mates.length > 1 && h('button.side' + (n > 0 ? '.nx' : ''), { 'aria-label': label, onclick: () => turn(n) }, svg('back'));
       const tabs = P.map((path, p) => h('button.p' + p + (can(p) && p !== skillWay ? '.fresh' : ''), { role: 'tab', 'aria-selected': String(p === skillWay), onclick: () => { skillWay = p; shown = null; paint(); page.querySelector('.waytabs [aria-selected=true]').focus({ preventScroll: true }); } }, h('b', null, path.n), pips(t[p])));
-      page.replaceChildren(
-        h('.whois', { style: { '--tone': HUE[g] } }, arrow(-1, 'Previous pet'), h('button.face', { 'aria-label': `About ${d.n}`, onclick: () => openPet(k) }, stage, h('span.info', null, 'i')),
-          h('.about', null, h('h2', null, d.n), h('p', null, d.ty ? TP.TYPES[d.ty] + ' attack' : 'Helps the others'), h('span.purse', { role: 'img', 'aria-label': `${xpOf(k)} XP to spend` }, xpTag(xpOf(k)))), arrow(1, 'Next pet')),
+      box.replaceChildren(
+        h('.whois', { style: { '--tone': HUE[g] } }, h('button.face', { 'aria-label': `About ${d.n}`, onclick: () => openPet(k) }, stage, h('span.info', null, 'i')),
+          h('.about', null, h('h2', null, d.n), h('p', null, d.ty ? TP.TYPES[d.ty] + ' attack' : 'Helps the others'), h('span.purse', { role: 'img', 'aria-label': `${xpOf(k)} XP to spend` }, xpTag(xpOf(k))))),
         h('.waybox', null, h('.waytabs', { role: 'tablist', 'aria-label': 'Paths' }, tabs),
           P.map((path, p) => h('section.way.p' + p + (p === skillWay ? '.on' : ''), { 'aria-label': path.n }, h('h2', null, path.n, pips(t[p])), h('ol', null, path.t.map((u, i) => step(k, p, i)))))),
         h('p.line', null, 'Learn both. Each pet you place uses one path.'));
       if (!shown) shown = lookAt(k, skillWay, t[skillWay]);
-      mark();
+      mark(); paintSquad();
       const w = Math.ceil(innerWidth / 2), hh = Math.ceil(innerHeight / 2); scene.width = w; scene.height = hh; const c = scene.getContext('2d'); c.scale(.5, .5); TP.paintBackdrop(c, w * 2, hh * 2, SCENE[g]);
     }
     // the big picture shows the chosen look and swings its weapon now and then
@@ -568,7 +576,7 @@
     let x0 = null, y0 = 0;
     page.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
     page.addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (mates.length > 1 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) turn(dx < 0 ? 1 : -1); }, { passive: true });
-    skillWay = bestWay();
+    skillWay = bestWay(); page.append(squad, box);
     mount(h('main.screen.crewscreen.skills', null, scene, bar('Skills', from.skills !== 'pets' && btn('butter', 'Pets', () => go('pets'))), page));
     paint(); requestAnimationFrame(show);
   }
@@ -669,19 +677,24 @@
     u.speed = btn('ico', '', () => { state.speed = state.speed % 3 + 1; persist(); S.sig = ''; });
     u.next = h('.next');
     u.start = btn('go', '', callWave); u.up = h('.upslot', { hidden: true });
-    const ab = TP.HEROES[g.hero];
-    u.sec = h('span.sec', { 'aria-hidden': 'true' });
-    u.ab = h('button.ab', { onclick: () => useAbility(), title: `${ab.abn}. ${ab.abd}`, 'aria-label': ab.abn }, svg(ab.ab), h('em', { 'aria-hidden': 'true' }, ab.abn), u.sec);
-    const q2 = TP.HEROSKILLS[g.hero][2]; u.sec2 = h('span.sec');
-    u.ab2 = h('button.ab.two', { hidden: true, onclick: () => useAbility(true), title: `${q2.n}. ${q2.d}`, 'aria-label': q2.n }, TP.artPic(TP.POWERART[g.hero], 34), h('em', { 'aria-hidden': 'true' }, q2.n), u.sec2);
-    u.tray = h('.tray'); u.toast = h('.toast', { hidden: true, role: 'status' });
+    const ab = TP.HEROES[g.hero], Q = TP.HEROSKILLS[g.hero], lock = q => h('i.at', { 'aria-hidden': 'true' }, String(q.at));
+    u.sec = h('span.sec', { 'aria-hidden': 'true' }); u.sec2 = h('span.sec', { 'aria-hidden': 'true' });
+    u.ab = h('button.ab', { onclick: () => useAbility(), title: `${ab.abn}. ${ab.abd}`, 'aria-label': ab.abn }, svg(ab.ab), u.sec);
+    u.ab2 = h('button.ab.two', { onclick: () => useAbility(true), title: `${Q[2].n}. ${Q[2].d}`, 'aria-label': Q[2].n }, TP.artPic(TP.POWERART[g.hero], 34), u.sec2, lock(Q[2]));
+    // the hero lives in a round button at the bottom left; the five skills open from it
+    u.skills = Q.map((q, i) => i === 0 ? u.ab : i === 2 ? u.ab2 : h('button.ab.perk', { title: `${q.n}. ${q.d}`, 'aria-label': `${q.n}, level ${q.at}`, onclick: () => { sfx('tap'); toast((S.hl >= q.at ? `${q.n}. ` : `${q.n} comes at level ${q.at}. `) + q.d, 3); } }, skillPic(g.hero, q, 34), lock(q)));
+    u.aim = h('span'); const man = () => g.pets.find(p => p.k === g.hero), hd = TP.def(g.hero);
+    u.fan = h('.fan', { hidden: true, role: 'group', 'aria-label': `${hd.n}'s skills` }, h('.orbs', null, u.skills), h('.tools', null,
+      hd.dmg && hd.kind !== 'pulse' && h('button.mini', { title: 'Who to target first', onclick: () => { const p = man(); if (p) { p.mode = TP.MODES[(TP.MODES.indexOf(p.mode) + 1) % TP.MODES.length]; keepRun(); S.sig = ''; } } }, svg('range'), u.aim),
+      h('button.mini', { 'aria-label': `Pick up ${hd.n}`, onclick: () => { const p = man(); if (p) { TP.sell(g, p); closePicked(); keepRun(); } } }, 'Move')));
+        u.tray = h('.tray'); u.toast = h('.toast', { hidden: true, role: 'status' });
     u.hint = h('.hint', { hidden: true }, u.hintText = h('span', { role: 'status' }), h('button', { 'aria-label': 'Hide hints', onclick: () => { state.hints = true; persist(); S.sig = ''; } }, svg('close')));
     u.board = h('.board', null, cv, u.toast); u.tip = h('.tip', { hidden: true, 'aria-hidden': 'true' });
     const back = h('canvas.backdrop', { 'aria-hidden': 'true' });
     mount(h('main.screen.game', { style: { '--sky': world.sky, '--road': world.path, '--edge2': world.edge } }, back, h('.play', null,
       h('.hud', null, u.pLives, u.pCoins, h('.pill.wave', null, h('span.count', null, h('span.word', null, 'Wave '), u.wave), u.trail), u.speed, icoBtn('pause', 'Pause', openPause)),
       h('.where', null, h('h1', null, TP.LEVELS[g.level].n), `${world.n}, level ${g.level + 1}, ${TP.DIFF[g.diff].n}`),
-      u.board, u.row = h('.waverow', null, u.next, u.start, u.ab, u.ab2), h('.shelf', null, u.tray, u.tip), u.up)));
+      u.board, u.row = h('.waverow', null, u.next, u.start), h('.shelf', null, u.tray, u.tip), u.up, u.pod = h('.heropod'))));
     S.paintBack = () => {
       const w = back.clientWidth, hh = back.clientHeight, d = Math.min(2, window.devicePixelRatio || 1);
       if (!w || !hh || S.backAt === w + 'x' + hh + d) return;
@@ -689,7 +702,7 @@
       const c = back.getContext('2d'); c.scale(d, d); TP.paintBackdrop(c, w, hh, TP.LEVELS[g.level].w);
     };
     S.paintBack(); window.addEventListener('resize', S.paintBack);
-    S.cards = [g.hero, ...g.team].map((k, i) => makeCard(S, k, i));
+    S.cards = [g.hero, ...g.team].map((k, i) => makeCard(S, k, i)); S.hero = S.cards[0]; u.pod.append(S.hero.el, u.fan);
     S.B = TP.mountBoard(cv, {
       onPlace(k, c, r) {
         if (game !== S) return;
@@ -698,7 +711,7 @@
         say(`${TP.def(k).n} is on patrol`);
         select(null); keepRun(); S.sig = '';
       },
-      onPick(p) { if (game === S) { S.picked = p || null; if (S.sel) { S.sel = null; S.B.select(null); if (p) S.picked = p; } S.sig = S.traySig = ''; } },
+      onPick(p) { if (game === S) { const was = S.picked; S.picked = p || null; if (p) S.menu = TP.isHero(p.k); else if (was && TP.isHero(was.k)) S.menu = false; if (S.sel) { S.sel = null; S.B.select(null); if (p) S.picked = p; } S.sig = S.traySig = ''; } },
       onBadPlace(why) { if (game === S) toast(badPlace(why, S)); },
     });
     S.B.setGame(g);
@@ -720,14 +733,16 @@
   function select(k) { if (!game) return; if (k && game.picked) { game.B.deselect(); game.picked = null; } game.sel = k; game.B.select(k); game.sig = game.traySig = ''; }
   function tapCard(k) {
     const g = game.g;
-    if (TP.isHero(k) && heroOut(g)) return toast(`${TP.def(k).n} is already on patrol`);
+    if (TP.isHero(k) && heroOut(g)) { // the round button opens and closes the skills
+      const open = !game.menu; sfx('tap'); if (game.picked) closePicked(); game.menu = open; game.sig = ''; return;
+    }
     if (price(k) > g.coins) { sfx('tap'); return toast(`${TP.def(k).n} needs ${Math.ceil(price(k) - g.coins)} more coins`); }
     sfx('tap'); select(game.sel === k ? null : k);
   }
   const NICK = { captain: 'Captain', bark: 'Sir Bark', shadow: 'Shadow', queen: 'Queen', sue: 'Sue', miso: 'Miso', puff: 'Puff' };
   function makeCard(S, k, i) {
-    const p = TP.def(k), cost = h('span.cost');
-    const el = h('button.card' + (TP.isHero(k) ? '.hero' : ''), { 'aria-label': `${p.n}, ${TP.isHero(k) ? 'hero' : p.cost + ' coins'}. ${p.d}`, 'aria-keyshortcuts': String(i + 1), style: { '--tone': TONE[p.ty || 'none'] } }, h('span.face', null, petPic(k, 42)), h('span.nm', null, NICK[k] || p.n), cost);
+    const p = TP.def(k), cost = h('span.cost'), hero = TP.isHero(k);
+    const el = hero ? h('button.herobtn', { 'aria-keyshortcuts': '1' }, h('span.face'), h('b', { 'aria-hidden': 'true' })) : h('button.card', { 'aria-label': `${p.n}, ${p.cost} coins. ${p.d}`, 'aria-keyshortcuts': String(i + 1), style: { '--tone': TONE[p.ty || 'none'] } }, h('span.face', null, petPic(k, 42)), h('span.nm', null, NICK[k] || p.n), cost);
     let down = null, dragged = false;
     el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { S.u.tip.replaceChildren(h('b', null, p.n), p.d); S.u.tip.hidden = false; } });
     el.addEventListener('pointerleave', () => { S.u.tip.hidden = true; });
@@ -735,7 +750,8 @@
     el.addEventListener('pointermove', e => {
       if (!down || dragged || e.pointerId !== down.id || Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8) return;
       dragged = true;
-      if ((TP.isHero(k) && heroOut(S.g)) || price(k) > S.g.coins) return tapCard(k);
+      if (hero && heroOut(S.g)) { dragged = false; down = null; return; }
+      if (price(k) > S.g.coins) return tapCard(k);
       if (el.hasPointerCapture && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
       select(null); S.B.dragFrom(k, e); S.sel = k; S.sig = '';
     });
@@ -758,33 +774,28 @@
   }
   function useAbility(second) {
     const S = game; if (!S) return;
-    const g = S.g;
+    const g = S.g, q2 = TP.HEROSKILLS[g.hero][2];
     if (TP.useAbility(g, second)) { S.sig = ''; return; }
+    if (second && heroOut(g) && S.hl < q2.at) return toast(`${q2.n} comes at level ${q2.at}. ${q2.d}`, 3);
     toast(!heroOut(g) ? `Place ${TP.def(g.hero).n} first` : (second ? g.ab2 : g.ab) > 0 ? `Ready in ${Math.ceil(second ? g.ab2 : g.ab)} seconds of wave time` : g.active ? 'No foes to hit yet' : 'Use this during a wave');
   }
 
-  function closePicked() { if (!game) return; game.B.deselect(); game.picked = null; game.sig = game.traySig = ''; }
+  function closePicked() { if (!game) return; game.B.deselect(); game.picked = null; game.menu = false; game.sig = game.traySig = ''; }
   // the face or thing that stands for a hero skill
   const skillPic = (k, q, px) => (q.act === 0 ? svg(TP.HEROES[k].ab) : q.act ? TP.artPic(TP.POWERART[k], px) : q.top ? petPic(k, px, false, TP.heroForm(k, 10)) : petPic(q.pic, px));
-  function paintHeroBar(S) { // xp moves with every beaten foe, so only these two bits are touched
-    const X = TP.HEROLV.xp, hl = TP.heroLevel(S.g.hxp), a = X[hl - 1], z = X[hl];
-    S.bar.fill.style.width = (z ? clamp((S.g.hxp - a) / (z - a) * 100, 3, 100) : 100) + '%'; setText(S.bar.text, z ? `${Math.floor(S.g.hxp - a)} / ${z - a} XP` : 'Top level');
+  function paintHero(S, man, hl) { // the ring fills with xp, so it is checked every frame
+    const u = S.u, g = S.g, el = S.hero.el, X = TP.HEROLV.xp, a = X[hl - 1], z = X[hl], xp = !man ? 0 : z ? Math.round(clamp((g.hxp - a) / (z - a) * 100, 0, 100)) : 100;
+    if (S.xpAt !== xp) { S.xpAt = xp; el.style.setProperty('--xp', xp); }
+    const look = hl || 0; if (S.faceAt !== look) { S.faceAt = look; el.firstChild.replaceChildren(petPic(g.hero, 64, false, hl ? TP.heroForm(g.hero, hl) : undefined)); if (hl > 1) bump(el); }
   }
   const MODE = { first: 'First', last: 'Last', strong: 'Strong', close: 'Close' };
   function upgradePanel(S, p) {
-    const g = S.g, d = TP.def(p.k), hero = TP.isHero(p.k), worth = TP.sellValue(p);
+    const g = S.g, d = TP.def(p.k), worth = TP.sellValue(p);
     const redo = () => { keepRun(); S.sig = S.traySig = ''; };
-    const head = h('.id', null, petPic(p.k, 36, false, p.v), h('b', null, hero ? NICK[p.k] || d.n : d.n),
+    const head = h('.id', null, petPic(p.k, 36, false, p.v), h('b', null, d.n),
       d.dmg && d.kind !== 'pulse' && h('button.mini', { 'aria-label': `Target ${MODE[p.mode]}. Tap to change`, onclick: () => { p.mode = TP.MODES[(TP.MODES.indexOf(p.mode) + 1) % TP.MODES.length]; redo(); } }, svg('range', 'aim'), MODE[p.mode]),
-      h('button.mini', { 'aria-label': hero ? `Pick up ${d.n}` : `Sell for ${worth} coins`, onclick: () => { TP.sell(g, p); closePicked(); keepRun(); } }, hero ? 'Move' : 'Sell', !hero && [svg('coin'), String(worth)]),
+      h('button.mini', { 'aria-label': `Sell for ${worth} coins`, onclick: () => { TP.sell(g, p); closePicked(); keepRun(); } }, 'Sell', svg('coin'), String(worth)),
       h('button.x', { 'aria-label': 'Close', onclick: closePicked }, svg('close')));
-    if (hero) {
-      const Q = TP.HEROSKILLS[p.k], line = h('p.says', { 'aria-live': 'polite' }), chips = Q.map((q, i) => h('button.hsk' + (p.hl >= q.at ? '.on' : ''), { 'aria-label': `${q.n}, level ${q.at}`, onclick: () => tell(i) }, skillPic(p.k, q, 34), h('i', null, p.hl >= q.at ? svg('tick') : String(q.at))));
-      const tell = i => { S.chip = i; chips.forEach((c, n) => c.setAttribute('aria-pressed', String(n === i))); line.replaceChildren(h('b', null, Q[i].n + (p.hl >= Q[i].at ? '. ' : `, level ${Q[i].at}. `)), Q[i].d); };
-      const next = Q.findIndex(q => q.at > p.hl); S.bar = { fill: h('i'), text: h('span'), hl: p.hl };
-      tell(S.chip === undefined || S.chipHl !== p.hl ? (next < 0 ? 4 : next) : S.chip); S.chipHl = p.hl;
-      return h('.up.heroup', { role: 'group', 'aria-label': d.n }, head, h('.lvl', null, h('b', null, `Level ${p.hl}`), h('.meter', null, S.bar.fill), S.bar.text), h('.hsks', null, chips), line);
-    }
     return h('.up', { role: 'group', 'aria-label': d.n }, head, h('.paths' + (p.up[0] || p.up[1] ? '' : '.choose'), null, TP.SKILLS[p.k].map((P, i) => {
       const n = p.up[i], is = TP.pathState(g, p, i), u = P.t[Math.min(n, 3)], cost = is === 'ok' ? TP.upgradeCost(g, p, i) : null;
       const top = h('.lane', null, h('span', null, P.n), h('span.pips', { role: 'img', 'aria-label': `${n} of 4` }, [0, 1, 2, 3].map(q => h('i' + (q < n ? '.on' : '')))));
@@ -815,6 +826,7 @@
   // cheap per frame check; the DOM is touched only when the signature changes
   function paintGame() {
     const S = game, g = S.g, u = S.u, d = TP.HEROES[g.hero];
+    if (!g.over) tune(g.active && g.wave === g.waves - 1 && TP.bossOf(g.level) ? 'boss' : 'play', g.level);
     const cool = g.ab > 0 ? Math.ceil(g.ab) : 0, out = heroOut(g), set = g.pets.length > 0 || g.wave > 0, left = Math.max(0, Math.ceil(g.next));
     if (g.ab > 0) u.ab.style.setProperty('--cd', Math.round(g.ab / d.cd * 100)); else if (S.cooled) u.ab.style.setProperty('--cd', 0);
     S.cooled = g.ab > 0;
@@ -824,11 +836,11 @@
     if (S.hl !== hl) { // a new level: tell which skill came with it
       const got = S.hl && hl > S.hl ? Q.filter(q => q.at > S.hl && q.at <= hl).pop() : null; if (hl) S.hl = hl;
       if (got) { toast(`New skill: ${got.n}. ${got.d}`, 3.4); say(`${d.n} is level ${hl}. ${got.n}. ${got.d}`); }
-      if (S.picked && S.picked === man) S.traySig = '';
       S.sig = '';
     }
-    if (S.picked && S.picked === man && S.bar) paintHeroBar(S);
-    const sig = [g.coins | 0, g.lives, g.wave, g.active, g.over, g.pets.length, S.sel, S.picked && S.picked.id + '.' + S.picked.up + S.picked.mode, cool, cool2, hl, left, set, g.active ? g.foes.length + g.queue.length - g.qi : 0, state.speed, state.hints].join('|');
+    if (!man) S.menu = false;
+    paintHero(S, man, hl);
+    const sig = [g.coins | 0, g.lives, g.wave, g.active, g.over, g.pets.length, S.sel, S.picked && S.picked.id + '.' + S.picked.up + S.picked.mode, S.menu, man && man.mode, cool, cool2, hl, left, set, g.active ? g.foes.length + g.queue.length - g.qi : 0, state.speed, state.hints].join('|');
     if (sig === S.sig) return;
     S.sig = sig;
     if (setText(u.lives, Math.max(0, g.lives))) bump(u.pLives);
@@ -856,7 +868,10 @@
     u.ab.classList.toggle('ready', ready); u.ab.classList.toggle('cool', cool > 0); u.ab.classList.toggle('off', !out || (!g.active && !cool));
     u.ab.setAttribute('aria-disabled', String(!ready)); setText(u.sec, cool || '');
     const on2 = hl >= Q[2].at, ready2 = on2 && g.active && !cool2;
-    if (u.ab2.hidden === on2) { u.ab2.hidden = !on2; u.row.classList.toggle('both', on2); if (on2) bump(u.ab2); }
+    u.skills.forEach((b, i) => b.classList.toggle('locked', hl < Q[i].at));
+    const hb = S.hero.el; u.fan.hidden = !S.menu; u.pod.parentNode.classList.toggle('fanned', !!S.menu); hb.classList.toggle('open', !!S.menu); hb.classList.toggle('in', !out); hb.classList.toggle('ready', ready || ready2); hb.classList.toggle('sel', S.sel === g.hero);
+    setText(hb.lastChild, out ? hl : 'Place'); setText(u.aim, man ? MODE[man.mode] : ''); if (out) hb.setAttribute('aria-expanded', String(!!S.menu)); else hb.removeAttribute('aria-expanded');
+    hb.setAttribute('aria-label', out ? `${d.n}, level ${hl}. Skills` : `Place ${d.n}, your hero`); hb.title = out ? `${d.n}, level ${hl}${TP.HEROLV.xp[hl] ? `, ${Math.floor(g.hxp - TP.HEROLV.xp[hl - 1])} of ${TP.HEROLV.xp[hl] - TP.HEROLV.xp[hl - 1]} XP` : ', top level'}` : `Drag ${d.n} onto the board`;
     u.ab2.classList.toggle('ready', ready2); u.ab2.classList.toggle('cool', cool2 > 0); u.ab2.classList.toggle('off', !on2 || (!g.active && !cool2)); u.ab2.setAttribute('aria-disabled', String(!ready2)); setText(u.sec2, cool2 || '');
     // hints
     const hint = hintFor(g);
@@ -864,20 +879,20 @@
     u.start.classList.toggle('point', !!hint && hint.k === 'start');
     // tray
     if (S.picked && !g.pets.includes(S.picked)) S.picked = null;
-    const ts = S.picked ? `p${S.picked.id}.${S.picked.up}.${S.picked.mode}` : 'cards';
+    const pick = S.picked && !TP.isHero(S.picked.k) ? S.picked : null, ts = pick ? `p${pick.id}.${pick.up}.${pick.mode}` : 'cards';
+    hb.classList.toggle('point', !!hint && hint.k === g.hero && S.sel !== g.hero);
     if (S.traySig !== ts) {
       S.traySig = ts;
-      u.up.hidden = !S.picked; u.up.parentNode.classList.toggle('picking', !!S.picked);
-      if (S.picked) { u.up.replaceChildren(upgradePanel(S, S.picked)); if (S.picked.hl) paintHeroBar(S); } else u.tray.replaceChildren(h('.cards', null, S.cards.map(c => c.el), Array.from({ length: Math.max(0, 6 - S.cards.length) }, () => h('span.slot', { 'aria-hidden': 'true' }, svg('paw'))), u.hint));
+      u.up.hidden = !pick; u.up.parentNode.classList.toggle('picking', !!pick);
+      if (pick) u.up.replaceChildren(upgradePanel(S, pick)); else u.tray.replaceChildren(h('.cards', null, S.cards.slice(1).map(c => c.el), Array.from({ length: Math.max(0, 6 - S.cards.length) }, () => h('span.slot', { 'aria-hidden': 'true' }, svg('paw'))), u.hint));
     }
-    if (S.picked) {
+    if (pick) {
       for (const b of u.up.querySelectorAll('[data-cost]')) b.classList.toggle('poor', +b.dataset.cost > g.coins);
-    } else for (const c of S.cards) {
-      const hero = TP.isHero(c.k), poor = hero ? out : price(c.k) > g.coins;
-      const label = hero ? (out ? 'Out' : 'Free') : String(price(c.k));
-      if (c.label !== label) { c.label = label; c.cost.replaceChildren(...(hero ? [h('span.word', null, label)] : [svg('coin'), label])); }
-      c.el.style.setProperty('--have', hero ? 100 : Math.min(100, Math.floor(g.coins / price(c.k) * 100)));
-      c.el.classList.toggle('out', hero && out); c.el.classList.toggle('poor', poor); c.el.classList.toggle('sel', S.sel === c.k);
+    } else for (const c of S.cards.slice(1)) {
+      const label = String(price(c.k));
+      if (c.label !== label) { c.label = label; c.cost.replaceChildren(svg('coin'), label); }
+      c.el.style.setProperty('--have', Math.min(100, Math.floor(g.coins / price(c.k) * 100)));
+      c.el.classList.toggle('poor', price(c.k) > g.coins); c.el.classList.toggle('sel', S.sel === c.k);
       c.el.setAttribute('aria-pressed', String(S.sel === c.k));
       c.el.classList.toggle('point', !!hint && hint.k === c.k && S.sel !== c.k);
     }
@@ -900,6 +915,7 @@
   }
 
   function finish(S) {
+    tune('home');
     const g = S.g;
     state.run = null; select(null);
     if (g.over > 0) {
@@ -985,7 +1001,7 @@
     else if (e.key === 'q' || e.key === 'Q') useAbility();
     else if (e.key === 'w' || e.key === 'W') useAbility(true);
     else if (e.key === 'p' || e.key === 'P') openPause();
-    else if (e.key === 'Escape') { if (game.sel) select(null); else if (game.picked) closePicked(); else openPause(); }
+    else if (e.key === 'Escape') { if (game.sel) select(null); else if (game.picked || game.menu) closePicked(); else openPause(); }
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (game) { keepRun(); openPause(); } }
@@ -997,7 +1013,8 @@
 
   function start(data) {
     data = data || {};
-    try { TP.setMuted(!state.sound); } catch (e) { /* no audio */ }
+    try { TP.setMuted(!state.sound); TP.setMusic(state.music); } catch (e) { /* no audio */ }
+    tune('home');
     const back = cleanRun(data.run);
     if (back && data.screen === 'game') { state.run = back; resume(back); }
     else go(['home', 'map', 'pets', 'skills'].includes(data.screen) ? data.screen : 'home');

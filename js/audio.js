@@ -1,4 +1,4 @@
-// Treat Patrol: tiny, quiet WebAudio synth. TP.sfx(name), TP.setMuted(bool).
+// Treat Patrol: tiny, quiet WebAudio synth. TP.sfx(name), TP.setMuted(bool), TP.music(tune, key), TP.setMusic(bool).
 (function () {
   const TP = (window.TP = window.TP || {});
   const LEVEL = 0.2; // overall loudness, kept low on purpose
@@ -22,6 +22,7 @@
         out.gain.value = muted ? 0 : LEVEL;
         out.connect(lp); lp.connect(ac.destination);
       }
+      if (!clock) clock = setInterval(playOn, 120);
       if (ac.state !== 'running' && !document.hidden) { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); }
     } catch (e) { ac = null; }
   }
@@ -75,6 +76,57 @@
     last[name] = now;
     try { S[name](); } catch (e) { /* sound is never worth a crash */ }
   };
+  /* Background music, played live from these notes. One letter is an eighth note, a dot is a rest, a space starts a bar.
+     A to B and S (G sharp) are the low octave, c to b the high one. Chords name the root in semitones above C, m = minor. */
+  const PITCH = { E: 64, G: 67, S: 68, A: 69, B: 71, c: 72, d: 74, e: 76, f: 77, g: 79, a: 81, b: 83, h: 84 };
+  const TUNES = {
+    home: { bpm: 80, soft: .8, chords: '0 7 9m 5 0 7 5 0 9m 4m 5 0 2m 7 0 7',
+      tune: 'e...g... d....... c...e... A....... e...g... d...B... c...A... c....... c...e... B....... A...c... G....... A...d... B...d... c....... ........' },
+    play: { bpm: 104, soft: 1, chords: '0 7 9m 5 0 7 5 0 9m 4m 5 0 2m 7 0 7 0 7 9m 5 5 7 0 0',
+      tune: 'e.g.e.c. d..Bd... c.e.c.A. c.d.A... e.g.e.c. d..gd... c.A.cdc. c....... a.a.g.e. g..eg... f.a.g.f. e....... d.f.a.f. g..fd... e.d.c.d. B.d.G... g...e... d...B... c...e... A....... c.d.f.a. g..fd.B. c....... ........' },
+    boss: { bpm: 116, soft: 1, chords: '9m 9m 5 4 9m 2m 4 9m 5 7 9m 9m 2m 2m 4 4',
+      tune: 'A.c.e.c. a..e.... f.e.d.c. B..SB... A.c.e.a. a.f.d.f. e..dB.S. A....... c.f.a.f. b..gd... e.a.e.c. A....... d.f.a.f. d....... e.d.B.S. E.......' },
+  };
+  const MUSIC = .55; // against the effects, which stay in front
+  let clock = 0, musicOn = true, want = null, wantKey = 0, live = null; // live = the tune that is playing now
+  function pluck(bus, type, midi, t, len, vol) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .015); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(bus); o.onended = () => { o.disconnect(); g.disconnect(); };
+    o.start(t); o.stop(t + len + .02);
+  }
+  function hush(sec) { // fades the playing tune out
+    if (!live) return;
+    const bus = live.bus; live = null;
+    bus.gain.setTargetAtTime(0, ac.currentTime, sec / 3); setTimeout(() => bus.disconnect(), sec * 1000 + 500);
+  }
+  function playOn() {
+    if (!ac || ac.state !== 'running') return;
+    try {
+      const on = musicOn && !muted && want, id = on ? want + wantKey : '';
+      if ((live ? live.id : '') !== id) {
+        hush(.8);
+        if (!on) return;
+        const T = TUNES[want], bus = ac.createGain();
+        bus.gain.setValueAtTime(0, ac.currentTime); bus.gain.linearRampToValueAtTime(MUSIC * T.soft, ac.currentTime + 1.6); bus.connect(out);
+        live = { id, bus, key: wantKey, beat: 30 / T.bpm, soft: T.soft, i: 0, at: ac.currentTime + .35, bars: T.tune.split(' '), chords: T.chords.split(' ').map(q => [parseInt(q, 10), q.endsWith('m') ? 3 : 4]) };
+      }
+      if (!live) return;
+      if (live.at < ac.currentTime) live.at = ac.currentTime + .05; // the page slept for a moment
+      while (live.at < ac.currentTime + .4) {
+        const bar = (live.i >> 3) % live.bars.length, s = live.i & 7, [root, third] = live.chords[bar], t = live.at, b = live.beat, low = 48 + live.key + (root > 6 ? root - 12 : root), hi = 60 + live.key + (root > 6 ? root - 12 : root);
+        if (s === 0 || s === 4) pluck(live.bus, 'triangle', low + (s ? 7 : 0) - (s && root > 4 && root < 7 ? 12 : 0), t, b * 3.2, .17);
+        if (s === 2 || s === 6 || (s === 3 && live.soft === 1)) for (const n of [0, third, 7]) pluck(live.bus, 'triangle', hi + n, t + n * .0015, b * 1.5, .042);
+        const c = live.bars[bar][s];
+        if (c !== '.') { let long = 1; while (s + long < 8 && live.bars[bar][s + long] === '.') long++; const len = Math.min(long, 4) * b + .25, m = PITCH[c] + live.key; pluck(live.bus, 'sine', m, t, len, .15); pluck(live.bus, 'sine', m + 12, t, len * .45, .03); }
+        live.i++; live.at += b;
+      }
+    } catch (e) { /* music is never worth a crash */ }
+  }
+  TP.music = (tune, key) => { want = TUNES[tune] ? tune : null; wantKey = key || 0; };
+  TP.setMusic = on => { musicOn = !!on; };
+  TP.TUNES = TUNES;
   TP.setMuted = function (m) {
     muted = !!m;
     if (out) out.gain.setTargetAtTime(muted ? 0 : LEVEL, ac.currentTime, .02);

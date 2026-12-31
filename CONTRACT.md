@@ -101,3 +101,8 @@ Screens (home, map, pets, game), dialogs, HUD, tray, loop, save and sync. App ow
 - `TP.headroom(level)` is the target: how many times tougher foes could be before a strong player loses on Playful. It falls from 2.6 to 1.35, bosses squeeze and the next level breathes. `node tools/balance.mjs --fit from to` finds `K.lvl` for it, a few levels are then eased by hand.
 - `TP.pace(level)` makes foes walk up to 22% faster by level 100. `TP.challenge(level, diff)` is the 1 to 10 shown in the level popup.
 - `node tools/campaign.mjs diff 100 seed 2` plays as a casual player. Hearts lost should climb and nobody should get stuck.
+
+## Music, Skills screen and hero button
+- `js/audio.js`: `TP.music(tune, key)` picks `home`, `play` or `boss`; `TP.setMusic(on)`. Tunes are notes in `TUNES`, played live, no audio files. `MUSIC` is the volume and stays below the pop and bark effects. `TP.setMuted` silences both. Saves hold `music` (missing means on).
+- Skills screen: `.squad` shows all 20 pets, one tap picks one; a locked pet opens its card.
+- In a level the hero is `.herobtn` inside `.heropod` at the bottom left: drag it to place the hero, then tap it to open `.fan` with the five skills (`.ab` and `.ab.two` are the powers, `.perk` the rest).
