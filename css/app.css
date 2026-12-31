@@ -647,3 +647,4 @@ dialog .top h2 { padding-top: 7px; }
 dialog .saved { text-align: center; }
 @media (max-height: 480px) { dialog.center .col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } dialog.center .col .btn { min-width: 0; padding-left: 12px; padding-right: 12px; } dialog.center .col > :first-child { grid-column: 1 / -1; justify-self: center; } }
 .saveat small { display: flex; align-items: center; } .saveat small svg { flex: none; display: block; }
+.corner .btn.ico svg { width: 29px; height: 29px; }
