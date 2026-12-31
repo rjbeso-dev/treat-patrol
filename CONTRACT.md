@@ -136,3 +136,4 @@ iOS 26 and later blur what lies under the status bar unless a fixed, full width,
 - One path can go to 5 and the other stops at `TP.SIDE` (2), so 5/2 is the most a pet can have. `closed` now means a side path that is full. This replaces the older rule that the first upgrade locks the other path.
 - The bot plans whole paths; with `focus: 8` it saves up for legends. `--fit` tunes against the stronger of the two.
 - Hero names: Boop (`captain`), Wam (`luna`), Shukshuk (`bark`), Mango (`shadow`), Raya (`queen`), Anya (`sue`), Walter (`miso`), Berta (`puff`), Ryu (`ryu`). The ids never change, saves use them. The Shiba with the id `mango` is called Kiko, so the hero can be Mango.
+- Boop is a golden retriever and Labrador mix. Wam is a tilapia tabby: gray brown with dark stripes.

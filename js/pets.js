@@ -185,7 +185,7 @@
   TP.petPens = { blob, oval, ovalD, line, fill, tube, starD, at, both, bolt: boltD, K, into(g, fn) { const was = c; c = g; fn(); c = was; } };
 
   /* ---------- the cast ---------- */
-  const TABBY = '#e07b2c';
+  const TABBY = '#e07b2c', TILAPIA = '#5e4a40';
   const CAST = {
     mochi: {
       head: HEAD.cat, ear: 'cat', fur: '#ffb24f', belly: '#fff0d8', glow: '#a35a2c', throws: 1,
@@ -382,11 +382,12 @@
       },
     },
 
-    captain: {
-      dog: 1, head: HEAD.dog, ear: 'flop', fur: '#fffaf0', earCol: '#96582f', belly: '#fffaf0', paw: '#fffaf0', suit: '#fffaf0', throws: 1, glow: '#7a4632',
+    captain: { // golden retriever and Labrador mix: deep gold coat, cream face and chest, feathered tail
+      dog: 1, head: HEAD.dog, ear: 'flop', fur: '#f2b45c', earCol: '#cf8538', belly: '#fff0d0', tongue: 1, throws: 1, glow: '#7a4632',
       back() { blob('M-14 14C-26 20-40 32-45 41Q-37 39-32 43Q-24 39-16 43Q0 39 16 43Q24 39 31 43C32 32 24 20 14 14Z', '#ec4a36', { off: 3, marks() { line('M-20 22Q-30 32-32 44M20 22Q25 32 24 44', '#c93626', 2.6); } }); },
-      tail() { const d = 'M-13 35C-26 36-36 26-40 14'; tube(d, 6, '#96582f'); line('M-38 19.500L-40 14', '#fffaf0', 6); },
-      marks() { fill('M-3-40C-2-24-3-12-8-4C-12 4-24 10-46 8V-40Z', '#cf8445'); fill('M7-40C6-24 7-12 12-4C16 4 28 10 50 8V-40Z', '#cf8445'); },
+      tail() { blob('M-11 37C-22 42-38 38-46 24C-48 18-44 17-41 18C-44 11-37 9-34 14C-31 8-25 13-26 18C-24 23-18 26-10 28Z', '#dd9a45'); },
+      marks() { oval(2, 15, 18, 11, '#fff0d0'); fill('M2-26C5-26 5-14 9-6H-5C-1-14-1-26 2-26Z', '#ffd79a'); line('M-34 15Q-30 18-31 22M38 15Q34 18 35 22', '#cf8538', 2.6); },
+      bodyMarks() { oval(0, 24, 12, 13, '#fff0d0'); },
       mask() {
         const m = 'M2-6C9-12 23-13 31-7C30 3 26 10 17 10C9 10 6 4 2 4C-2 4-5 10-13 10C-22 10-26 3-27-7C-19-13-5-12 2-6Z';
         blob(m, '#2fa3b5', { off: 2, lw: 2.6 });
@@ -396,11 +397,16 @@
       neck() { blob('M-18 14Q0 25 18 14L19 20Q0 31-19 20Z', '#ec4a36', { off: 1.6, lw: 2.6 }); blob(starD(0, 29, 7, .55), '#ffd45e', { off: 1.6, lw: 2.4 }); },
       prop() { blob(starD(30, 29, 12, .55, 5, .2), '#ffd45e', { off: 2.4, lw: 2.8 }); },
     },
-    luna: {
-      head: HEAD.cat, ear: 'cat', fur: '#fffdf8', belly: '#fff', iris: '#58d0d6', lash: 1, nose: '#ff8f97',
+    luna: { // tilapia tabby: gray brown with dark fish stripes, white muzzle and chest
+      head: HEAD.cat, ear: 'cat', fur: '#bda68b', earIn: '#f0b5a4', belly: '#fff6e6', paw: '#fff6e6', iris: '#c3d95c', lash: 1, nose: '#ff8f97',
       back() { blob('M-13 13C-24 20-31 32-33 42Q-16 38 0 42Q16 38 29 42C28 32 23 20 13 13Z', '#2e8391', { off: 3 }); },
-      tail() { catTail('#fffdf8'); },
-      marks() { line('M-26 5A4 4 0 1 0-26 5', '#fff', 1); },
+      tail() { catTail('#bda68b'); line('M-27 34.500L-24 41M-35.500 32L-31 37.500M-41.500 25L-35 24.500M-43 17L-38 14.500', TILAPIA, 3.6); line('M-43.400 12L-43 9', TILAPIA, 7); },
+      marks() {
+        oval(-5, 14.500, 9, 8, '#fff6e6'); oval(9, 14.500, 9, 8, '#fff6e6');
+        line('M2-33V-15M-7-33L-5-17M11-33L9-17', TILAPIA, 4);
+        line('M-38-6L-28-3.500M-39 1L-28.500 2M-38 9L-29.500 7M39-6L32-3.500M40 1L32.500 2M39 9L33 7', TILAPIA, 3.4);
+      },
+      bodyMarks() { line('M-22 24L-13 26M-23 30L-13 31M-22 36L-13 36M22 24L13 26M23 30L13 31M22 36L13 36', TILAPIA, 3); },
       neck() { blob('M-17 15Q0 25 17 15L19 21Q0 33-19 21Z', '#2e8391', { off: 1.6, lw: 2.6 }); blob('M2.500 24A5 5 0 1 0 5 32A6.200 6.200 0 0 1 2.500 24Z', '#ffd45e', { off: 1, lw: 2.2 }); },
       hat() {
         at(1, -26, .1, 1, () => {
