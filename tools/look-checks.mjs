@@ -1,7 +1,7 @@
 // The checks for look.mjs
 export function CHECKS(add, SIZES, SAVES, sleep) {
   const st = 'TP.app.state';
-  add('home', SIZES, SAVES.mid, async t => { await sleep(500); await t.fits(); await t.shot(); });
+  add('home', [[360, 640], ...SIZES], SAVES.mid, async t => { await sleep(500); await t.fits(); t.ok(await t.js(`return new Set([...document.querySelectorAll('.menu .butter')].map(b=>Math.round(b.getBoundingClientRect().top))).size`) === 1, 'the menu stays on one row'); await t.shot(); });
   add('map', SIZES, SAVES.mid, async t => { await t.js(`TP.app.go('map')`); await sleep(500); await t.fits(); await t.shot(); await t.tap('.dockbtn button', 'Heroes'); t.ok(await t.js(`return !!document.querySelector('.herosc')`), 'map opens Heroes'); await t.tap('.bar button'); t.ok(await t.js(`return !!document.querySelector('.map')`), 'back to the map'); });
   add('pets', SIZES, SAVES.mid, async t => { await t.js(`TP.app.go('pets')`); await sleep(300); await t.fits(); await t.shot(); t.ok(await t.js(`return document.querySelectorAll('.dock .badge').length`) === 4, 'four groups'); });
   add('tricks', SIZES, SAVES.mid, async t => {
@@ -42,7 +42,7 @@ export function CHECKS(add, SIZES, SAVES, sleep) {
     await t.reload(); await t.tap('.menu button', 'Continue'); await sleep(400); const b = await t.js(`return [TP.app.game&&TP.app.game.tricks.length,document.querySelector('.screen').className,JSON.stringify(${st}.run).slice(0,300)]`); t.ok(b[0] === 10, 'tricks are back after Continue: ' + b);
   });
   add('firsttime', [[375, 667]], SAVES.fresh, async t => { t.ok(await t.js(`return ${st}.tricks.length`) === 0, 'starts empty'); await t.fits(); await t.tap('.menu button', 'Skills'); await t.fits(); await t.shot(); await t.js(`TP.app.go('heroes')`); await t.fits(); });
-  add('prep', SIZES, SAVES.mid, async t => { await t.js(`TP.app.go('map')`); await t.js(`document.querySelector('.stop.now').click()`); await sleep(300); await t.fits(); await t.shot(); });
+  add('prep', SIZES, SAVES.mid, async t => { await t.js(`TP.app.go('map')`); await t.js(`document.querySelector('.stop.now').click()`); await sleep(500); await t.shot('story-king'); await t.tap('.tale .skip'); await sleep(300); t.ok(await t.js(`return !!document.querySelector('.prep .plot')`), 'the popup opens after the scene'); await t.fits(); await t.shot(); });
 }
 const TPD = { coins: 190, lives: 20 };
 export function MORE(add, SIZES, SAVES, sleep) {
@@ -105,6 +105,25 @@ export function MORE(add, SIZES, SAVES, sleep) {
     await t.js(`document.querySelectorAll('.saveat')[1].querySelector('button').click()`); await sleep(100); t.ok(await t.js(`return document.querySelectorAll('.saveat')[1].textContent.includes('Level 1, wave 1')`), 'a level can be saved');
     await t.js(`document.querySelectorAll('.saveat')[1].querySelector('.go').click()`); await t.tap('.saveat.ask button', 'Load'); await sleep(300); await t.tap('.menu button', 'Continue level 1'); await sleep(300); t.ok(await t.js(`return TP.app.game.pets.length`) === 2, 'the level comes back with its pets');
     t.ok(await t.js(`return ['contextmenu','selectstart','dragstart'].every(n=>[document.body,document.querySelector('canvas'),document.querySelector('h1')].every(e=>!e.dispatchEvent(new Event(n,{bubbles:true,cancelable:true}))))&&getComputedStyle(document.querySelector('h1')).userSelect==='none'`), 'long press does nothing');
+  });
+  add('story', SIZES, SAVES.fresh, async t => {
+    await t.tap('.menu button', 'Play'); await sleep(700); t.ok(await t.js(`return !!document.querySelector('.tale')`), 'the story opens the game'); await t.fits(); await t.js(`for(let i=0;i<4;i++)document.querySelector('.tale .say .go').click()`); await sleep(700); await t.shot('story-one');
+    const inside = () => t.js(`const s=document.querySelector('.say'),r=s.getBoundingClientRect();return r.top>40&&r.bottom<=innerHeight&&s.scrollHeight<=s.clientHeight+1`);
+    t.ok(await inside(), 'words fit'); await t.js(`for(let i=0;i<3;i++)document.querySelector('.tale .say .go').click()`); await sleep(250); t.ok(await t.js(`return !document.querySelector('.tale')&&!!document.querySelector('.prep .plot')&&TP.app.state.tales.join()==='1b'`), 'then the level popup'); await t.fits(); await t.shot('story-prep');
+    await t.tap('.prep button', 'Start'); await sleep(200); await t.js(`TP.app.game.lives=20;TP.app.game.over=1`); for (let i = 0; i < 40 && !await t.js(`return !!document.querySelector('dialog')`); i++) await sleep(150); t.ok(await t.js(`return !document.querySelector('.tale')&&document.querySelector('dialog').textContent.includes('Next level')`), 'no scene after level 1');
+    await t.js(`TP.app.startLevel(2,0);TP.app.game.over=1`); for (let i = 0; i < 40 && !await t.js(`return !!document.querySelector('.tale')`); i++) await sleep(150); await t.js(`document.querySelector('.tale .go').click()`); await sleep(500); await t.shot('story-scrap'); await t.tap('.tale .skip'); await sleep(250);
+    t.ok(await t.js(`return !document.querySelector('.tale')&&document.querySelector('dialog').textContent.includes('Wam')&&TP.app.state.tales.includes('3a')`), 'Wam joins, then the win popup');
+    await t.js(`document.querySelector('dialog').close();`); await t.reload(); await t.tap('.menu button', 'Story'); await sleep(300); await t.fits(); await t.shot('story-book-new'); t.ok(await t.js(`return document.querySelectorAll('.chap').length===12&&document.querySelectorAll('.chap.shut').length===10`), 'two chapters to read');
+    await t.js(`document.querySelector('.chap').click()`); await sleep(200); t.ok(await t.js(`return !!document.querySelector('.tale')`), 'a chapter can be read again'); await t.tap('.tale .skip');
+    if (t.w === 390 || t.w === 667) { let odd = []; for (const id of await t.js(`return Object.keys(TP.TALES)`)) { await t.js(`TP.app.state.tales=Object.keys(TP.TALES);TP.app.tale('${id}')`); odd = odd.concat(await t.js(`const o=[];let n=0;while(document.querySelector('.tale')&&n++<30){const r=document.querySelector('.say').getBoundingClientRect();if(r.top<innerHeight*.42)o.push('${id} '+n+' '+Math.round(r.top));document.querySelector('.tale .say .go').click()}if(n>20)o.push('stuck ${id}');return o`)); } t.ok(!odd.length, 'every scene fits and ends: ' + odd.slice(0, 6)); }
+  });
+  add('ending', [[390, 844], [844, 390], [1440, 900]], SAVES.full, async t => {
+    await t.tap('.menu button', 'Story'); await sleep(300); await t.fits(); await t.shot('story-book'); await t.js(`TP.app.tale('100a')`); await sleep(500); await t.shot('story-photo');
+    await t.js(`for(let i=0;i<4;i++)document.querySelector('.tale .say .go').click()`); await sleep(600); await t.shot('story-end'); await t.tap('.tale .skip'); await t.js(`TP.app.tale('45a')`); await sleep(400); await t.js(`for(let i=0;i<3;i++)document.querySelector('.tale .say .go').click()`); await sleep(500); await t.shot('story-walter');
+  });
+  add('taunt', [[375, 667], [844, 390], [1440, 900]], SAVES.full, async t => {
+    await t.js(start(29, ['mochi', 'pixel'])); await t.js(`const g=TP.app.game;for(let r=0;r<10&&!g.pets.length;r+=.5)for(let c=0;c<8&&!g.pets.length;c+=.5)TP.place(g,'mochi',c,r);for(let w=0;w<g.waves;w++)if(TP.waveInfo(29,w).some(f=>TP.FOES[f.k].boss))g.wave=w;g.next=0`); await sleep(900);
+    t.ok(await t.js(`const e=document.querySelector('.news'),r=e.getBoundingClientRect();return e.textContent.includes('puddle')&&r.top>0&&r.bottom<=innerHeight&&e.scrollHeight<=e.clientHeight+2`), 'the boss says its line'); await t.shot('taunt');
   });
   add('sound', [[1280, 720]], SAVES.full, async t => {
     // listens to what reaches the speakers: loud enough, never clipping, nothing throws

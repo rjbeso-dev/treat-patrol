@@ -239,12 +239,17 @@
         D(q, 'M18 -38C30 -12 30 18 10 42H46V-38z', '#b52c20', 0);
         D(q, 'M-30 -8C-29 -18 -26 -24 -21 -28', null, 5, '#ff9685');
       });
+      if (glad) { // the way he was at the party
+        D(c, 'M-17 9C-8 13 8 13 17 9C17 27 -17 27 -17 9z', '#5a1f1d', 4.5); c.save(); c.clip(P2('M-17 9C-8 13 8 13 17 9C17 27 -17 27 -17 9z')); E(c, 0, 25, 10, 6, '#ff8b86', 0); c.restore();
+        for (const x of [-14, 14]) { E(c, x, -7, 9, 10, '#fff', 4); E(c, x, -6, 5.5, 7, OUT, 0); E(c, x + 2, -9, 2.3, 2.6, '#fff', 0); }
+      } else {
       // intake mouth
       B(c, 'M-24 12C-12 7 12 7 24 12C28 22 24 33 14 33H-14C-24 33 -28 22 -24 12z', '#5a1f1d', q => {
         E(q, 1, 34, 13, 7, '#ff8b86', 0);
         [-18, -7, 4, 15].forEach(x => D(q, `M${x - 5} 6H${x + 7}L${x + 1} 18z`, '#fffaf0', 0));
       });
       eyes(c, 2, -8, 14, 11, { bw: 7 });
+      }
       cheeks(c, 0, 6, 29, 5);
       // fluffy collar and crown
       D(c, 'M-21 -31L-27 -53L-13 -43L0 -58L13 -43L27 -53L21 -31C8 -27 -8 -27 -21 -31z', '#ffd45e', 5);
@@ -285,6 +290,7 @@
 
   // cycles per second, and the motion that sells each one
   const GAIT = { roomba: 1.2, duck: 1.1, cucumber: 2.2, balloon: 0.5, umbrella: 1.3, vacuum: 0.9, vet: 1.2, boss: 0.7, bigduck: 0.6, pickle: 1.1, thunder: 0.5 };
+  let glad = false; // o.glad: the Vroom King smiles
   TP.drawFoe = function (ctx, k, x, y, s, o) {
     o = o || {};
     if (!FOE[k]) k = 'roomba';
@@ -308,7 +314,7 @@
     ctx.save();
     ctx.translate(0, (base + dy) * u); ctx.rotate(rot * flip); ctx.scale(sx * flip, sy); ctx.translate(0, -base * u);
     const p = (f / 12) * TAU;
-    stamp(ctx, sprite(ctx, k + f, s, c => FOE[k](c, p), o.hit > 0 ? 1 : o.slow > 0 ? 2 : 0), s);
+    stamp(ctx, sprite(ctx, k + (o.glad ? 'glad' : '') + f, s, c => { glad = !!o.glad; FOE[k](c, p); glad = false; }, o.hit > 0 ? 1 : o.slow > 0 ? 2 : 0), s);
     ctx.restore();
     if (o.slow > 0 && !fly) stamp(ctx, sprite(ctx, 'frost', s, paintFrost), s);
     if (stun) {

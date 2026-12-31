@@ -48,6 +48,7 @@
     dizzy: `<path ${DARK} fill="none" d="M12 12c1.500-1.500 3.500.5 2 2.500s-6 1.500-6.300-2C7.400 8 12 6 15.500 8s4.500 7 1.500 10.500-9.500 3-12.500-1"/>`,
     cold: `<path ${DARK} fill="none" d="M12 2.500v19M3.800 7.200l16.400 9.600M20.200 7.200L3.800 16.800"/>`,
     power: `<path ${DARK} fill="#ff6a55" d="M12 21c-4 0-6-1.800-6-4.300C6 14 9 11.500 12 11.500s6 2.500 6 5.200c0 2.500-2 4.300-6 4.300z"/><g ${DARK} fill="#ff6a55"><circle cx="4.500" cy="10.500" r="2.300"/><circle cx="9" cy="5" r="2.500"/><circle cx="15" cy="5" r="2.500"/><circle cx="19.500" cy="10.500" r="2.300"/></g>`,
+    book: `<path ${O} fill="#ffe08a" d="M12 6.500C9.500 4.300 6 3.900 2.500 4.300v14.200c3.500-.4 7 0 9.500 2.200 2.500-2.200 6-2.600 9.500-2.200V4.300C18 3.900 14.500 4.300 12 6.500z"/><path ${O} fill="none" d="M12 6.500v14"/>`,
     tree: `<path ${DARK} fill="#ffe08a" d="M3 19h18v3H3zM5 11h7v3H5zM12 3h8v3h-8z"/><path ${DARK} d="M8.500 14v5M16 6v13"/>`,
   });
   for (const t in TP.TRAITS) ICONS['t-' + t] = null; // drawn from TP.TRAIT_ART below
@@ -137,6 +138,8 @@
   }
   // saves from before xp: skills already learned stay, as if their xp was earned
   const treeXP = t => t.reduce((n, x) => { for (let i = 1; i < x; i++) n += TP.skillXP(i); return n; }, 0);
+  // scenes already seen. Saves from before the story count everything up to their level as seen, it can be read in the story book
+  const cleanTales = (a, stars) => Object.keys(TP.TALES).filter(id => Array.isArray(a) ? a.includes(id) : [0, 1, 2].some(d => stars[TP.TALES[id].level + '-' + d]));
   function cleanXP(o, tree) {
     const out = {};
     for (const k in TP.SKILLS) out[k] = Math.max(treeXP(tree[k]), plain(o) && own(o, k) && isInt(o[k], 0, 1e8) ? o[k] : 0);
@@ -158,7 +161,7 @@
       gifts: cleanGifts(o.gifts, o.hired, hired), earned: isInt(o.earned, 0, 1e7) ? o.earned : backPay(stars),
       team: team.length ? team : ['mochi', 'biscuit'], hero: own(TP.HEROES, o.hero) ? o.hero : 'captain',
       diff: isInt(o.diff, 0, 2) ? o.diff : 1, sound: o.sound !== false, vol: isInt(o.vol, 1, 100) ? o.vol : 50, mus: isInt(o.mus, 0, 100) ? o.mus : o.music === false ? 0 : 50, speed: isInt(o.speed, 1, 3) ? o.speed : 1,
-      met: cleanMet(o.met), hints: o.hints === true, run: cleanRun(o.run), tricks: TP.cleanTricks(o.tricks, TP.trickPoints(stars)), tv: isInt(o.tv, 0, 1e9) ? o.tv : 0, // tv counts changes, so the newest set wins between devices
+      met: cleanMet(o.met), hints: o.hints === true, run: cleanRun(o.run), tricks: TP.cleanTricks(o.tricks, TP.trickPoints(stars)), tv: isInt(o.tv, 0, 1e9) ? o.tv : 0, tales: cleanTales(o.tales, stars), // tv counts changes, so the newest set wins between devices
     };
   }
   let localOk = false;
@@ -197,20 +200,20 @@
 
   /* ---------- account sync ---------- */
   const sync = { doc: null, last: null, busy: false, again: false, timer: 0, ok: false, reset: false, seen: 0 };
-  const syncable = () => ({ v: 1, gen: state.gen, stars: { ...state.stars }, met: [...state.met].sort(), earned: state.earned, tree: cleanTree(state.tree), xp: { ...state.xp }, pals: [...state.pals], hired: [...state.hired], gifts: [...state.gifts], tricks: [...state.tricks], tv: state.tv });
-  const syncKey = o => JSON.stringify([o.gen, Object.keys(o.stars).sort().map(k => [k, o.stars[k]]), [...o.met].sort(), o.earned, Object.keys(TP.SKILLS).map(k => [o.tree[k], o.xp[k]]), o.pals, o.hired, o.gifts, o.tricks, o.tv]);
+  const syncable = () => ({ v: 1, gen: state.gen, stars: { ...state.stars }, met: [...state.met].sort(), earned: state.earned, tree: cleanTree(state.tree), xp: { ...state.xp }, pals: [...state.pals], hired: [...state.hired], gifts: [...state.gifts], tricks: [...state.tricks], tv: state.tv, tales: [...state.tales] });
+  const syncKey = o => JSON.stringify([o.gen, Object.keys(o.stars).sort().map(k => [k, o.stars[k]]), [...o.met].sort(), o.earned, Object.keys(TP.SKILLS).map(k => [o.tree[k], o.xp[k]]), o.pals, o.hired, o.gifts, o.tricks, o.tv, o.tales]);
   function merge(raw) {
     const r = clean(raw), before = syncKey(syncable());
     if (sync.reset) { state.gen = Math.max(state.gen, r.gen + 1); sync.reset = false; }
     if (r.gen > state.gen) {
-      state.gen = r.gen; state.stars = r.stars; state.met = r.met; state.earned = r.earned; state.tree = r.tree; state.xp = r.xp; state.pals = r.pals; state.hired = r.hired; state.gifts = r.gifts; state.tricks = r.tricks; state.tv = r.tv; state.run = null;
+      state.gen = r.gen; state.stars = r.stars; state.met = r.met; state.earned = r.earned; state.tree = r.tree; state.xp = r.xp; state.pals = r.pals; state.hired = r.hired; state.gifts = r.gifts; state.tricks = r.tricks; state.tv = r.tv; state.tales = r.tales; state.run = null;
     } else if (r.gen === state.gen) {
       for (const k in r.stars) state.stars[k] = Math.max(state.stars[k] || 0, r.stars[k]);
       state.met = cleanMet([...state.met, ...r.met]); state.earned = Math.max(state.earned, r.earned);
       for (const k in state.tree) state.tree[k] = state.tree[k].map((t, i) => Math.max(t, r.tree[k][i]));
       for (const k in state.xp) state.xp[k] = Math.max(state.xp[k], r.xp[k], treeXP(state.tree[k]));
       const both = (a, b, set) => Object.keys(set).filter(k => a.includes(k) || b.includes(k));
-      state.pals = both(state.pals, r.pals, TP.PETS); state.hired = both(state.hired, r.hired, TP.HEROES); state.gifts = both(state.gifts, r.gifts, TP.HEROES);
+      state.pals = both(state.pals, r.pals, TP.PETS); state.hired = both(state.hired, r.hired, TP.HEROES); state.gifts = both(state.gifts, r.gifts, TP.HEROES); state.tales = both(state.tales, r.tales, TP.TALES);
       if (r.tv > state.tv || (r.tv === state.tv && r.tricks.length > state.tricks.length)) { state.tricks = r.tricks; state.tv = r.tv; }
     }
     if (syncKey(syncable()) !== before) {
@@ -371,14 +374,14 @@
     document.body.style.backgroundColor = top;
     const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = top;
   }
-  const from = { pets: 'home', skills: 'home', heroes: 'home' };
+  const from = { pets: 'home', skills: 'home', heroes: 'home', story: 'home' };
   function go(name, back) {
     const now = game ? 'map' : screen;
     if (!back && from[name] && now !== name) from[name] = now === 'home' || now === 'map' || (name === 'skills' && now === 'pets') ? now : from[now] && from[now] !== name ? from[now] : 'home';
     if (name === 'game') { if (!game) { const r = savedRun(); if (r) return resume(r); name = 'map'; } else return; }
     leaveGame(); tune('home');
     screen = name;
-    ({ home: showHome, map: showMap, pets: showPets, skills: showSkills, heroes: showHeroes }[name] || showHome)();
+    ({ home: showHome, map: showMap, pets: showPets, skills: showSkills, heroes: showHeroes, story: showStory }[name] || showHome)();
   }
 
   let homeCv = null;
@@ -393,7 +396,7 @@
       h('.menu', null,
         run ? btn('go.big', `Continue level ${run.level + 1}`, () => resume(run)) : btn('go.big', 'Play', () => totalStars() ? go('map') : openPrep(0)),
         (run || totalStars() > 0) && run && btn('butter', 'Level map', () => go('map')),
-        h('i.turn'), btn('butter' + (petNews() ? '.fresh' : ''), 'Pets', () => go('pets')), btn('butter' + (heroNews() ? '.fresh' : ''), 'Heroes', () => go('heroes')), btn('butter' + (canLearn() || canTrick() ? '.fresh' : ''), 'Skills', () => { skillTab = 'tricks'; go('skills'); }))));
+        h('i.turn'), btn('butter' + (petNews() ? '.fresh' : ''), 'Pets', () => go('pets')), btn('butter' + (heroNews() ? '.fresh' : ''), 'Heroes', () => go('heroes')), btn('butter' + (canLearn() || canTrick() ? '.fresh' : ''), 'Skills', () => { skillTab = 'tricks'; go('skills'); }), btn('butter', 'Story', () => go('story')))));
   }
 
   const bar = (title, ...more) => h('header.bar', null, screen === 'pets' && petTab === 'foes' ? icoBtn('back', 'Pets', () => { petTab = 'pets'; showPets(); }) : from[screen] ? icoBtn('back', 'Back', () => go(from[screen], true)) : icoBtn('back', 'Home', () => go('home')), h('h1', null, title), more);
@@ -475,6 +478,62 @@
     return c;
   }
   function shake(el) { if (!calm.matches && el.animate) el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], 220); }
+
+  /* ---------- the story ---------- */
+  const reached = q => q.after ? beaten(q.level) : isOpen(q.level), pieces = () => TP.CHAPTERS.map((c, i) => i).filter(i => beaten(TP.CHAPTERS[i].to));
+  const nameOf = k => TP.def(k) ? TP.def(k).n : TP.FOES[k].n;
+  // plays scenes one after the other, then calls done. A tap goes on, Skip or Escape ends it
+  function playTales(list, done) {
+    const Q = list.flatMap(q => q.lines.map((l, i) => ({ l, q, i }))); let at = -1, cast = [], who = '', t0 = performance.now(), live = true;
+    const cv = h('canvas', { 'aria-hidden': 'true' }), name = h('b.who'), text = h('p'), pic = h('.shown', { 'aria-hidden': 'true' }), step = h('.dots', { 'aria-hidden': 'true' });
+    const box = h('.say', { 'aria-live': 'polite' }, name, text, h('.went', null, step, btn('go', 'Next', null)));
+    const sec = () => (performance.now() - t0) / 1000;
+    const end = () => { if (!live) return; live = false; for (const q of list) if (!state.tales.includes(q.id)) state.tales.push(q.id); state.tales = cleanTales(state.tales, state.stars); persist(); d.close(true); if (done) done(); };
+    const enter = (q, k, when) => { // foes stand on the right. Without foes the friends share both sides
+      const foe = !!TP.FOES[k], calmly = !q.lines.some(([x]) => TP.FOES[x]), p = { k, foe, at: when, said: -9, right: foe || (calmly && cast.filter(x => x.right).length < cast.filter(x => !x.right).length) };
+      cast.push(p); if (when >= 0) sfx(foe ? TP.FOES[k].boss ? 'boss' : 'tap' : TP.def(k).sp === 'cat' ? 'meow' : 'woof');
+      return p;
+    };
+    const next = () => {
+      const was = Q[at]; if (++at >= Q.length) return end();
+      const { l: [k, words, show], q, i } = Q[at];
+      if (!was || was.q !== q) { cast = []; step.replaceChildren(...q.lines.map(() => h('i'))); if (!q.lines[0][0]) for (const x of q.id === '100a' ? ['captain', 'luna', 'boss'] : ['captain']) if (q.id !== '1b' && q.lines.some(([y]) => y === x)) enter(q, x, -1); }
+      if (k) {
+        const p = cast.find(x => x.k === k) || enter(q, k, sec());
+        if (p.foe && q.glad <= i) p.glad = true;
+        p.said = sec();
+      }
+      who = k; name.textContent = k ? nameOf(k) : ''; name.hidden = !k; text.textContent = words; box.classList.toggle('told', !k); box.classList.toggle('byfoe', !!TP.FOES[k]);
+      [...step.children].forEach((e, n) => e.classList.toggle('on', n <= i));
+      pic.replaceChildren(...(show === 'gold' ? [TP.goldPic(150)] : show === 'scrap' ? [TP.scrapPic(q.w, 170)] : show === 'photo' ? [TP.photoPic(Math.min(300, innerWidth - 60), TP.CHAPTERS.map((c, n) => n))] : []));
+      if (at === Q.length - 1) box.querySelector('.btn').textContent = 'Done';
+    };
+    const d = dialog({ cls: 'tale', label: 'Story', x: false, sticky: true }, cv, btn('skip', 'Skip', e => { e.stopPropagation(); sfx('tap'); end(); }), pic, box);
+    d.el.addEventListener('cancel', end); d.el.addEventListener('click', next);
+    const draw = () => {
+      if (!live || !d.el.isConnected) return; requestAnimationFrame(draw);
+      const w = d.el.clientWidth, H = d.el.clientHeight, q = Math.min(2, window.devicePixelRatio || 1); if (!w || !Q[at]) return;
+      if (cv.width !== Math.round(w * q) || cv.height !== Math.round(H * q)) { cv.width = Math.round(w * q); cv.height = Math.round(H * q); }
+      TP.paintStage(cv.getContext('2d'), w, H, Math.round(H - Math.max(box.offsetHeight, 150) - (H < 480 ? 26 : 62)), Q[at].q.w, cast, who, sec(), calm.matches);
+    };
+    next(); draw(); box.querySelector('.btn').focus();
+  }
+  // the scenes of a level that nobody has seen yet, then whatever comes next
+  function tell(level, after, then) { const q = TP.TALES[level + 1 + (after ? 'a' : 'b')]; if (q && !state.tales.includes(q.id)) playTales([q], then); else then(); }
+  function showStory() {
+    screen = 'story';
+    const got = pieces(), all = Object.values(TP.TALES), seen = all.filter(reached).length, cur = pageChapter();
+    const card = (c, i) => {
+      const list = TP.talesOf(i), open = list.filter(reached), done = beaten(c.to), W = TP.WORLDS[i];
+      return h('button.chap' + (open.length ? '' : '.shut') + (i === cur ? '.now' : ''), { 'aria-disabled': open.length ? null : 'true', 'aria-label': open.length ? `Read chapter ${i + 1}, ${c.n}` : `Chapter ${i + 1}. Opens at level ${c.from + 1}`, onclick: e => { if (open.length) playTales(open); else shake(e.currentTarget); } },
+        h('span.swatch', { style: { background: `linear-gradient(135deg, ${W.g1} 50%, ${W.path} 50%)` } }, open.length ? h('b', null, String(i + 1)) : svg('lock')),
+        h('span.txt', null, h('b', null, open.length ? c.n : W.n), h('small', null, !open.length ? `Opens at level ${c.from + 1}` : done ? c.sum : `${W.n}, ${open.length} of ${list.length} scenes`)), open.length > 0 && h('span.read', { 'aria-hidden': 'true' }, 'Read'));
+    };
+    mount(h('main.screen.scroll.story', null, bar('Story', h('span.tally', { 'aria-label': `${seen} of ${all.length} scenes` }, svg('book'), `${seen}/${all.length}`)),
+      h('.storypage', null, h('section.album', null, h('.frame', { role: 'img', 'aria-label': `Torn photo, ${got.length} of 12 pieces found` }, TP.photoPic(300, got)), h('h2', null, got.length === 12 ? 'The whole family' : 'The torn photo'),
+        h('p', null, got.length === 12 ? 'Boop, Wam and their very first friend.' : got.length ? `${got.length} of 12 pieces found. Finish a world to find the next one.` : 'Finish a world to find a piece of it. There are 12.')), h('.chaps', null, TP.CHAPTERS.map(card)))));
+  }
+  const pageChapter = () => TP.LEVELS[currentLevel()].w;
 
   let petTab = 'pets', petGroup = 0;
   const HUE = ['#ffa996', '#93daf0', '#ffd86b', '#b4e07f', '#cdb8f3'], SCENE = [0, 1, 3, 6, 2];
@@ -700,7 +759,8 @@
     for (let w = 0; w < TP.LEVELS[level].waves; w++) for (const f of TP.waveInfo(level, w)) f.tr.forEach(t => set.add(t));
     return Object.keys(TP.TRAITS).filter(t => set.has(t));
   }
-  function openPrep(level) {
+  function openPrep(level) { tell(level, false, () => prep(level)); }
+  function prep(level) {
     const traits = levelTraits(level), plan = h('.plan'), chips = h('.chips', { 'aria-label': 'Special foes in this level' });
     let diff = state.diff, team = fillTeam(state.team), hero = unlocked(state.hero) ? state.hero : 'captain';
     const about = h('p.sub'), heat = h('.heat', { role: 'img' }), best = h('.best'), count = h('span'), run = savedRun();
@@ -735,7 +795,7 @@
       }));
     }
     paint();
-    const d = dialog({ title: TP.LEVELS[level].n, cls: 'wide.prep' }, seg, about, heat, best, chips,
+    const d = dialog({ title: TP.LEVELS[level].n, cls: 'wide.prep' }, h('p.plot', null, TP.PLOT[level]), seg, about, heat, best, chips,
       h('h3', null, 'Hero'), heroes, h('h3', null, 'Pets', count), pets, teach,
       h('h3', null, 'Foes in this level', h('span', null, `${TP.LEVELS[level].waves} waves`)),
       h('.foerow', null, levelFoes(level).map(k => h('span', { role: 'img', 'aria-label': TP.FOES[k].n, title: TP.FOES[k].n }, foePic(k, 38)))),
@@ -853,7 +913,7 @@
     const e = S.u.news, n = S.news.shift(); e.hidden = !n; if (!n) return;
     const F = TP.FOES[n.k], T = n.t && TP.TRAITS[n.t]; S.newsT = 5;
     e.classList.toggle('boss', !T && !!F.boss);
-    e.replaceChildren(h('span.pic', null, foePic(n.k, 60), T && traitPic(n.t)), h('div', null, h('b', null, T ? `${T.n} foes` : F.n), h('span', null, T ? TRICK[n.t] : F.d)));
+    e.replaceChildren(h('span.pic', null, foePic(n.k, 60), T && traitPic(n.t)), h('div', null, h('b', null, T ? `${T.n} foes` : F.n), h('span', null, T ? TRICK[n.t] : F.boss && TP.TAUNT[S.g.level + 1] ? `“${TP.TAUNT[S.g.level + 1]}” ${F.d}` : F.d)));
     e.style.animation = 'none'; void e.offsetWidth; e.style.animation = '';
   }
 
@@ -896,7 +956,8 @@
     for (const k of kinds) for (const q of TP.FOES[k].kids || []) if (!kinds.includes(q)) kinds.push(q);
     const wave = TP.waveInfo(g.level, g.wave), add = (id, n) => { if (!S.told.has(id)) { S.told.add(id); S.news.push(n); } };
     S.news.length = 0;
-    for (const f of wave) if (TP.FOES[f.k].boss || !state.met.includes(f.k)) add(f.k, { k: f.k });
+    for (const f of wave) if (TP.FOES[f.k].boss) add(f.k, { k: f.k }); // the boss speaks first
+    for (const f of wave) if (!state.met.includes(f.k)) add(f.k, { k: f.k });
     for (const f of wave) for (const t of f.tr) add(t, { k: f.k, t });
     if (S.news.length) nextNews(S);
     state.met = cleanMet([...state.met, ...kinds]); S.sig = '';
@@ -1053,7 +1114,7 @@
       const more = Math.max(0, n - (state.stars[key] || 0)) * 8; state.earned += more; S.treats += more;
       state.stars[key] = Math.max(state.stars[key] || 0, n);
       const fresh = first ? TP.rewards(g.level + 1) : { picks: [], heroes: [] };
-      S.show = () => showWin(g, n, fresh, S);
+      S.show = () => tell(g.level, true, () => { if (game === S) showWin(g, n, fresh, S); });
     } else S.show = () => showLose(g, S);
     persist();
   }
@@ -1062,12 +1123,12 @@
     const last = g.level === LAST, pick = fresh.picks.find(q => picks(q) > 0), shop = fresh.heroes.filter(k => TP.HEROES[k].treats && !unlocked(k)), free = fresh.heroes.filter(k => !TP.HEROES[k].treats), news = pick !== undefined || shop.length + free.length > 0;
     if (news) sfx('unlock');
     const toPets = q => leaveTo(() => d, () => { petTab = 'pets'; petGroup = q; go('map'); go('pets'); });
-    const d = dialog({ cls: 'center', x: false, sticky: true, title: last ? 'The bowl is safe for good' : ['Phew, that was close', 'Good patrol', 'Not a treat missing'][n - 1] },
+    const d = dialog({ cls: 'center', x: false, sticky: true, title: last ? 'Everyone is home' : ['Phew, that was close', 'Good patrol', 'Not a treat missing'][n - 1] },
       h('.bigstars', { role: 'img', 'aria-label': `${n} of 3 stars` }, [1, 2, 3].map(i => svg(i <= n ? 'star' : 'star0', i <= n ? 'on' : ''))),
       h('p.sub', null, `${TP.LEVELS[g.level].n} on ${TP.DIFF[g.diff].n} with ${g.lives} of ${g.maxLives} hearts left`), gains(S),
       news && h('.joined', null, pick !== undefined && h('div', { style: { '--tone': HUE[pick] } }, h('.line3', null, left(pick).slice(0, 3).map(k => petPic(k, 56))), h('b', null, `Choose a new ${TP.GROUPS[pick].one}`)),
         free.map(k => h('div', null, petPic(k, 92), h('b', null, TP.def(k).n), 'New hero')), shop.map(k => h('div', null, petPic(k, 92), h('b', null, TP.def(k).n), `For sale, ${num(TP.HEROES[k].treats)} treats`))),
-      h('.col', null, pick !== undefined ? btn('go', 'Choose a friend', toPets(pick)) : shop.length ? btn('go', 'See the hero', toPets(4)) : last ? btn('go', 'Level map', leaveTo(() => d, () => go('map'))) : btn('go', 'Next level', leaveTo(() => d, () => { go('map'); openPrep(g.level + 1); })),
+      h('.col', null, pick !== undefined ? btn('go', 'Choose a friend', toPets(pick)) : shop.length ? btn('go', 'See the hero', toPets(4)) : last ? btn('go', 'See the photo', leaveTo(() => d, () => go('story'))) : btn('go', 'Next level', leaveTo(() => d, () => { go('map'); openPrep(g.level + 1); })),
         h('.stack', null, news && !last ? btn('', 'Next level', leaveTo(() => d, () => { go('map'); openPrep(g.level + 1); })) : btn('', 'Replay', leaveTo(() => d, () => startLevel(g.level, g.diff))), btn('butter' + (canLearn() ? '.fresh' : ''), 'Skills', leaveTo(() => d, () => go('skills'))), !last && btn('', 'Map', leaveTo(() => d, () => go('map'))))));
     say(`You won with ${n} stars`);
   }
@@ -1143,7 +1204,7 @@
   });
   window.addEventListener('pagehide', keepRun);
 
-  TP.app = { get state() { return state; }, get game() { return game && game.g; }, get board() { return game && game.B; }, go, startLevel };
+  TP.app = { get state() { return state; }, get game() { return game && game.g; }, get board() { return game && game.B; }, go, startLevel, tale: id => playTales([TP.TALES[id]]) };
 
   function start(data) {
     data = data || {};
@@ -1151,7 +1212,7 @@
     tune('home');
     const back = cleanRun(data.run);
     if (back && data.screen === 'game') { state.run = back; resume(back); }
-    else go(['home', 'map', 'pets', 'skills', 'heroes'].includes(data.screen) ? data.screen : 'home');
+    else go(['home', 'map', 'pets', 'skills', 'heroes', 'story'].includes(data.screen) ? data.screen : 'home');
     requestAnimationFrame(t => { last = t; frame(t); });
     connect();
   }

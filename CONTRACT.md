@@ -141,3 +141,10 @@ iOS 26 and later blur what lies under the status bar unless a fixed, full width,
 - Three manual saves live in `treat-patrol-saves` (`openSaves`): copies of the whole state. Loading one raises `gen`, so the account copy follows. Reset progress leaves them alone.
 - Long press does nothing anywhere: no menu, selection or dragging.
 - Hero xp: every wave is worth the same (`TP.HEROMAX` over the waves, at least `TP.HEROWAVES`), shared by what its foes are worth. Level 10 comes in the last waves; levels with under 15 waves end lower. Saved runs without `hx: 2` are moved to the new steps at the same level.
+
+## The story (1 Jan 2027)
+- `js/story.js` holds all words: `TP.CHAPTERS` (one for each world), `TP.TALES` (scenes by level: `5b` plays before level 5, `5a` after winning it the first time), `TP.PLOT` (one line for each level, shown in the level popup) and `TP.TAUNT` (what a boss says in the banner). It has no pictures, so Node can load it.
+- `js/stage.js` draws the torn photo (`TP.photoPic`, `TP.scrapPic`), the Golden Treat and the stage (`TP.paintStage`). Winning the last level of a chapter gives its photo piece; pieces are worked out from the stars, never saved.
+- `tell(level, after, then)` in `js/app.js` plays a scene nobody has seen yet. `state.tales` keeps the ids that were seen and joins between devices. A save from before the story counts every beaten level as seen. The Story screen (`showStory`) replays whole chapters.
+- Heroes that cost treats (Raya, Anya, Walter, Berta, Ryu) offer to join in their scene. Nothing in the story may say that the player already has them.
+- The plot: the Vroom King is the first vacuum of the family, put away and forgotten. He takes the treats because he thinks treats bring company. `o.glad` in `TP.drawFoe` makes him smile.
