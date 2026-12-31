@@ -6,7 +6,7 @@
   // ---- tuning ----
   const K = {
     hpWave: .09, hpWave2: .006,            // foe hp growth
-    lvl: [4.66,5.21,2.05,3.04,2.76,2.1,1.29,1.4,1.3,1.06,0.77,1.15,3.52,2.99,3.99,1.84,2.06,1.81,1.74,3.7,1.22,1.04,0.7,3.21,10.61,5,2.92,3.23,0.97,9.62,2.88,3.08,2.72,1.24,19.55,1.61,5.71,1.05,7.79,3.75,6.85,8.16,4.16,2.36,3.02,3.06,15.92,16.26,12.29,11.62,4.49,9.6,5.54,6.29,7.89,2.36,10.19,13.65,3.79,16.52,11.66,2.92,13.54,4.73,19.81,3,3.6,12.86,6.56,7.4,5.69,4.46,2.84,4.63,7.1,3.55,4.13,2.48,5.69,12.38,5.07,6,6.25,1.84,7.07,10.49,9.68,5.21,1.12,39.57,13.19,5.51,27.86,34.47,4.19,6.67,3.86,8.7,4.34,3.83],            // per level hp trim, from --fit
+    lvl: [4.66,5.21,2.05,3.04,2.76,2.1,1.29,1.4,1.3,1.06,0.77,1.15,3.52,2.99,3.99,1.84,1.85,1.81,1.74,3.7,1.22,1.04,0.7,3.21,10.61,5,2.92,3.23,0.97,9.62,2.88,3.08,2.72,1.24,19.55,1.61,5.71,1.05,7.79,3.75,6.85,8.16,4.16,2.36,3.02,3.06,15.92,16.26,12.29,11.62,4.49,9.6,5.54,6.29,7.89,2.36,10.19,13.65,3.79,16.52,11.66,2.92,13.54,4.73,19.81,3,3.6,11.57,6.56,7.4,5.69,4.46,2.84,4.63,6.39,3.55,4.13,2.48,5.69,12.38,5.07,6,6.25,1.84,7.07,10.49,9.68,5.21,1.12,39.57,13.19,5.51,27.86,34.47,4.19,6.67,3.86,8.7,4.34,3.83],            // per level hp trim, from --fit
     bud0: 13, budLevel: .55, budWave: 2.5, budWaveLevel: .037, // wave budget: how big the crowds are
     coin: .62,                                            // share of a foe's coins, as there are many of them
     bonus0: 18, bonusWave: 3,                             // wave end coins
@@ -171,19 +171,19 @@
   TP.petCost = (g, k) => { const c = TP.def(k).cost, cut = c ? sum(g, 'cheap', k) : 0; return cut ? lower(c, cut) : c; };
   const snap = g => ({
     v: 2, level: g.level, diff: g.diff, team: g.team.slice(), hero: g.hero,
-    coins: g.coins, lives: g.lives, wave: g.wave, over: g.over, t: g.t, ab: g.ab, ab2: g.ab2, hxp: g.hxp, nid: g.nid, dust: g.dust,
+    coins: g.coins, lives: g.lives, wave: g.wave, over: g.over, t: g.t, ab: g.ab, ab2: g.ab2, hxp: g.hxp, nid: g.nid, dust: g.dust, gone: g.gone.slice(),
     pets: g.pets.map(p => ({ id: p.id, k: p.k, c: p.c, r: p.r, up: p.up.slice(), mode: p.mode, face: p.face, spent: p.spent })),
   });
   TP.saveRun = g => JSON.parse(JSON.stringify(g.active ? g.safe : snap(g)));
 
   TP.newGame = o => {
     const s = o.run, level = s ? s.level : o.level, diff = s ? s.diff : o.diff, D = TP.DIFF[diff];
-    const blocked = buildBlocked(level), props = buildProps(level, blocked);
+    const blocked = buildBlocked(level), spots = buildProps(level, blocked), gone = ((s && s.gone) || []).filter((q, i, a) => a.indexOf(q) === i && spots.some(p => key(p.c, p.r) === q));
     const T = o.tricks || [], hearts = D.lives + TP.trickSum(T, 'lives');
     const g = {
       tricks: T, dust: 0, guard: 0,
       level, diff, team: (s ? s.team : o.team).slice(), hero: s ? s.hero : o.hero,
-      paths: buildPaths(level), props,
+      paths: buildPaths(level), spots, gone, props: spots.filter(p => !gone.includes(key(p.c, p.r))), // spots = every obstacle of the level, props = those still there
       coins: D.coins + TP.trickSum(T, 'coins'), lives: hearts, maxLives: hearts, wave: 0, waves: TP.LEVELS[level].waves,
       active: false, over: 0, t: 0, foes: [], pets: [], shots: [], clouds: [],
       ab: TP.trickMax(T, 'awake') ? 0 : K.abStart, ab2: 0, hxp: TP.HEROLV.xp[Math.max(1, TP.trickMax(T, 'lead')) - 1], worth: 0, rage: 0, fx: [], next: K.first + TP.trickSum(T, 'first'), auto: !!o.auto,
@@ -243,7 +243,7 @@
 
   /* Pets stand anywhere, not on tiles. c and r may be fractions, the middle of a pet is c + .5, r + .5.
      Everyone has a round footprint. It may not touch the road, a prop or another footprint, and stays on the board. */
-  TP.FOOT = .36; TP.ROADHALF = .44; TP.PROPR = .4;
+  TP.FOOT = .26; TP.ROADHALF = .52; TP.PROPR = .36; // pets may stand close and overlap a little, like a real crowd
   function toRoad(g, x, y) { // how far a point is from the middle of the nearest road
     let best = 99;
     for (const P of g.paths) for (let i = 1; i < P.pts.length; i++) {
@@ -262,14 +262,26 @@
   };
   TP.freeCell = (g, c, r) => !TP.spotTrouble(g, c, r);
   // the free spot closest to where the player points, or null when there is none close by
-  TP.nearSpot = (g, c, r, reach = .55) => {
-    c = Math.round(c * 100) / 100; r = Math.round(r * 100) / 100;
-    if (TP.freeCell(g, c, r)) return { c, r };
-    for (let d = .05; d <= reach; d += .05) for (let i = 0; i < 24; i++) {
-      const a = i * Math.PI / 12, q = { c: Math.round((c + Math.cos(a) * d) * 100) / 100, r: Math.round((r + Math.sin(a) * d) * 100) / 100 };
-      if (TP.freeCell(g, q.c, q.r)) return q;
+  TP.nearSpot = (g, c, r, reach) => {
+    const fine = n => Math.round(n * 1e3) / 1e3; c = fine(c); r = fine(r);
+    const why = TP.spotTrouble(g, c, r); if (!why) return { c, r };
+    reach = reach || (why === 'taken' ? .85 : .55); // on top of a friend means: right beside that friend
+    for (let d = .05; d <= reach; d += .05) for (let i = 0; i < 48; i++) {
+      const a = i * Math.PI / 24, at = d => ({ c: fine(c + Math.cos(a) * d), r: fine(r + Math.sin(a) * d) });
+      let q = at(d); if (!TP.freeCell(g, q.c, q.r)) continue;
+      for (let lo = d - .05, hi = d, n = 0; n < 6; n++) { const m = (lo + hi) / 2, t = at(m); if (TP.freeCell(g, t.c, t.r)) { hi = m; q = t; } else lo = m; } // right up to the edge, so it glides instead of hopping
+      return q;
     }
     return null;
+  };
+  // obstacles can be cleared for coins, each one costs more than the last
+  TP.clearCost = g => 80 + 40 * g.gone.length;
+  TP.clearProp = (g, p) => {
+    const i = g.props.indexOf(p), n = TP.clearCost(g);
+    if (i < 0 || g.over || g.coins < n) return false;
+    g.coins -= n; g.props.splice(i, 1); g.gone.push(key(p.c, p.r));
+    fx(g, { k: 'clear', x: p.c + .5, y: p.r + .5 });
+    return true;
   };
   TP.canPlace = (g, k, c, r) => {
     const d = TP.def(k);

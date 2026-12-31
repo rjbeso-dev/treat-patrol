@@ -65,6 +65,26 @@ export function MORE(add, SIZES, SAVES, sleep) {
     const p1 = await t.js(`const g=TP.app.game,p=g.pets[1],B=TP.app.board,q=B.point(p.c,p.r),cv=document.querySelector('canvas[role=application]'),o={bubbles:true,pointerId:8,pointerType:'mouse',button:0,clientX:q.x+6,clientY:q.y+5};cv.dispatchEvent(new PointerEvent('pointerdown',o));window.dispatchEvent(new PointerEvent('pointerup',o));await new Promise(r=>setTimeout(r,200));return B.selected===p&&document.querySelectorAll('.up .lane:first-child .pips i, .up .pips').length`); t.ok(p1 > 0, 'a tap picks the pet'); await t.fits(); await t.shot('free-panel');
     const was = await t.js(`dispatchEvent(new Event('pagehide'));return JSON.stringify(TP.app.game.pets.map(p=>[p.k,p.c,p.r,p.up]))`); await t.reload(); await t.tap('.menu button', 'Continue'); await sleep(300); t.ok(await t.js(`return JSON.stringify(TP.app.game.pets.map(p=>[p.k,p.c,p.r,p.up]))`) === was, 'spots and upgrades are saved');
   });
+  add('clear', [[375, 667], [390, 844], [844, 390], [1440, 900]], SAVES.full, async t => {
+    await t.js(start(0, ['mochi', 'pixel', 'salem', 'duke', 'nori'])); await sleep(400);
+    const tap = (c, r, k) => t.js(`const B=TP.app.board,cv=document.querySelector('canvas[role=application]');${k ? `B.select('${k}');` : ''}const p=B.point(${c},${r}),o={bubbles:true,pointerId:9,pointerType:'touch',button:0,clientX:p.x,clientY:p.y};cv.dispatchEvent(new PointerEvent('pointerdown',o));window.dispatchEvent(new PointerEvent('pointerup',o));await new Promise(r=>setTimeout(r,80));return TP.app.game.pets.length`);
+    // a tight crowd: the second pet is dropped right on the first and lands beside it
+    const f = await t.js(`const g=TP.app.game;for(let r=3;r<9;r+=.2)for(let c=2;c<6;c+=.2){let ok=true;for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)ok=ok&&TP.freeCell(g,c+i*.3,r+j*.3);if(ok)return [c,r]}return null`);
+    t.ok(!!f, 'open ground'); await tap(f[0], f[1], 'mochi'); await tap(f[0] + .55, f[1], 'pixel'); await tap(f[0], f[1], 'salem'); await tap(f[0] + .2, f[1] + .3, 'duke');
+    const d = await t.js(`const P=TP.app.game.pets;return [P.length,Math.max(...P.map(p=>Math.min(...P.filter(q=>q!==p).map(q=>Math.hypot(p.c-q.c,p.r-q.r)))))]`); t.ok(d[0] === 4 && d[1] < .6, 'four pets stand close together: ' + d); await t.shot('clear-crowd');
+    // the shown pet glides: small pointer steps give small steps of the spot
+    const hop = await t.js(`const g=TP.app.game;let m=0,was=null;for(let i=0;i<=200;i++){const q=TP.nearSpot(g,${f[0]}-.9,${f[1]}-1+i*.01);if(q&&was)m=Math.max(m,Math.hypot(q.c-was.c,q.r-was.r));was=q}return m`); t.ok(hop < .12, 'no hopping: ' + hop);
+    const N = await t.js(`return TP.app.game.props.length`);
+    for (const i of [0, 'last']) {
+      const o = await t.js(`const P=TP.app.game.props.slice().sort((a,b)=>a.r-b.r),o=${i === 0 ? 'P[0]' : 'P[P.length-1]'};return [o.c,o.r]`); await tap(o[0], o[1]);
+      const b = await t.js(`const e=document.querySelector('.clearit');if(!e)return null;const r=e.getBoundingClientRect(),p=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return [r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,e.contains(p),e.textContent]`); t.ok(b && b[0] && b[1], 'price bubble is on screen and on top: ' + b); await t.shot('clear-bubble-' + i);
+      const c = await t.js(`const g=TP.app.game,a=g.coins,n=TP.clearCost(g);document.querySelector('.clearit').click();await new Promise(r=>setTimeout(r,120));return a-g.coins===n&&!document.querySelector('.clearit')&&TP.freeCell(g,${o[0]},${o[1]})`); t.ok(c, 'cleared, paid, spot is free');
+    }
+    t.ok(await t.js(`return TP.app.game.props.length`) === N - 2 && await t.js(`return TP.clearCost(TP.app.game)`) === 160, 'two gone, the next costs more');
+    const o = await t.js(`const o=TP.app.game.props[0];TP.app.game.coins=10;return [o.c,o.r]`); await tap(o[0], o[1]); await sleep(60); t.ok(await t.js(`document.querySelector('.clearit').click();return TP.app.game.props.length`) === N - 2, 'no coins, no clearing');
+    await tap(f[0] - 1.2, f[1] + 1.2); t.ok(await t.js(`return !document.querySelector('.clearit')`), 'a tap elsewhere closes it');
+    await t.js(`dispatchEvent(new Event('pagehide'))`); await t.reload(); await t.tap('.menu button', 'Continue'); await sleep(300); t.ok(await t.js(`return TP.app.game.props.length`) === N - 2 && await t.js(`return TP.app.game.pets.length`) === 4, 'cleared spots are saved'); await t.fits(); await t.shot('clear-after');
+  });
   add('oldrun', [[390, 844]], { ...SAVES.full, run: { level: 0, diff: 1, team: ['mochi', 'pixel'], hero: 'captain', data: { v: 2, coins: 50, lives: 20, wave: 2, t: 10, ab: 0, pets: null } } }, async t => {
     // a run saved when pets still sat on whole tiles
     const n = await t.js(`const g=TP.newGame({level:0,diff:1,team:['mochi','pixel'],hero:'captain'});const c=[];for(let r=0;r<11;r++)for(let q=0;q<9;q++)if(TP.freeCell(g,q,r))c.push({k:'mochi',c:q,r,up:[4,0],spent:500});const p=c.slice(0,30);localStorage.setItem('__KEY__',JSON.stringify({...JSON.parse(localStorage.getItem('__KEY__')),run:{level:0,diff:1,team:['mochi','pixel'],hero:'captain',data:{v:2,coins:50,lives:20,wave:2,t:10,ab:0,pets:p}}}));return p.length`.replaceAll('__KEY__', t.KEY));

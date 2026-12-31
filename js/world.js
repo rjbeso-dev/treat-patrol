@@ -720,7 +720,7 @@
   TP.paintBoard = function (ctx, level, s, o) {
     const props = ((o && o.props) || []).slice().sort((a, b) => a.r - b.r), w = TP.W, h = TP.H;
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w * s, h * s); ctx.clip(); ctx.scale(s, s); round(ctx);
-    const g = paintGround(ctx, level, false), cells = pathCells(level), taken = new Set(props.map(p => p.c + ',' + p.r));
+    const g = paintGround(ctx, level, false), cells = pathCells(level), taken = new Set(((o && o.spots) || props).map(p => p.c + ',' + p.r)); // cleared spots still count, so the grass around them never changes
     for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
       const v = g.rnd(), a = g.rnd(), b = g.rnd(), key = c + ',' + r;
       if (v < 0.2 && !cells.has(key) && !taken.has(key)) tuft(ctx, g.W.id, c + 0.22 + a * 0.56, r + (b > 0.5 ? 0.8 : 0.24), g.rnd);

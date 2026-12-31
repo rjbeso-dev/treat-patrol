@@ -49,6 +49,7 @@
     let cur = { c: 4, r: 5, on: false };
     let shake = 0, washCol = '', washT = 0, washLen = 1, washA = 0, party = 0, rain = 0;
     let busy = null, busyS = 0, freeCount = -1, freeFor = null;
+    const glide = { x: 0, y: 0, on: false }; // where the dragged pet is shown
     const anims = new Map();     // pet id -> {k:'place'|'up', t}
     const ents = [], marks = [], texts = [];
     const parts = Array.from({ length: MAXP }, () => ({ on: false, k: 0, x: 0, y: 0, vx: 0, vy: 0, g: 0, t: 0, life: 1, r: 0, a: 0, va: 0, col: '' }));
@@ -92,7 +93,7 @@
       ground.width = Math.round(W * s * dpr); ground.height = Math.round(H * s * dpr);
       const c = ground.getContext('2d');
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      TP.paintBoard(c, g.level, s, { props: g.props });
+      TP.paintBoard(c, g.level, s, { props: g.props, spots: g.spots });
     }
 
     // ---------- rules ----------
@@ -123,10 +124,12 @@
       }
     }
     function act(cell) { // a tap or Enter on a cell
-      const p = petAt(cell.c, cell.r, placing ? .3 : .55);
+      if (placing) return tryPlace(cell); // while placing, a tap always places: next to a friend is fine
+      const p = petAt(cell.c, cell.r), near = p ? Math.hypot(p.c - cell.c, p.r - cell.r) : .6;
+      const o = g.over ? null : g.props.find(o => Math.hypot(o.c - cell.c, o.r - cell.r) < near);
+      if (o) { pick(null); if (api.onProp) api.onProp(o); return; }
       if (p) { placing = null; if (selected === p) { if (api.onPick) api.onPick(p); } else pick(p); }
-      else if (placing) tryPlace(cell);
-      else pick(null);
+      else { pick(null); if (api.onProp) api.onProp(null); }
     }
 
     // ---------- pointers ----------
@@ -288,6 +291,7 @@
           for (let i = 0; i < 9; i++) part(SPARK, x + rnd(-.45, .45), y + rnd(-.1, .4), 0, rnd(-1.5, -.6), rnd(.45, .8), rnd(.1, .18), i % 3 ? '#ffd34f' : '#ffffff');
           sfx('upgrade'); break;
         }
+        case 'clear': groundDirty = true; spray(COIN, 4, x, y, 1.8, .5, .1, '#ffd34f', 4); addMark('puff', x, y, .75, .4, '#ffffff'); addMark('puff', x - .2, y + .15, .5, .5, '#fff1d8'); sfx('sell'); break;
         case 'sell': spray(COIN, 5, x, y, 1.8, .5, .11, '#ffd34f', 4); addMark('puff', x, y, .5, .3, '#ffffff'); sfx('sell'); break;
         case 'heal': if (!calm) part(HEART, x + rnd(-.2, .2), y - .3, 0, -.7, .6, .1, '#8fce6a'); break;
         case 'heroUp': {
@@ -487,8 +491,8 @@
     }
     // while placing: everything a footprint may not touch, in one quiet red
     function drawFree() {
-      if (!busy || freeFor !== g || freeCount !== g.pets.length || busyS !== s) {
-        freeFor = g; freeCount = g.pets.length; busyS = s; busy = busy || document.createElement('canvas'); busy.width = Math.ceil(W * s * dpr); busy.height = Math.ceil(H * s * dpr);
+      if (!busy || freeFor !== g || freeCount !== g.pets.length + g.props.length * 1e3 || busyS !== s) {
+        freeFor = g; freeCount = g.pets.length + g.props.length * 1e3; busyS = s; busy = busy || document.createElement('canvas'); busy.width = Math.ceil(W * s * dpr); busy.height = Math.ceil(H * s * dpr);
         const c = busy.getContext('2d'); c.scale(s * dpr, s * dpr); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = c.fillStyle = TOMATO; c.lineWidth = TP.ROADHALF * 2;
         for (const P of g.paths) { c.beginPath(); P.pts.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.stroke(); }
         const dot = (p, r) => { c.beginPath(); c.arc(p.c + .5, p.r + .5, r, 0, TAU); c.fill(); };
@@ -501,9 +505,9 @@
       let sx = 1, sy = 1;
       if (a) {
         a.t += dt;
-        const len = a.k === 'place' ? .42 : .36;
+        const len = a.k === 'place' ? .26 : .36;
         if (a.t >= len) anims.delete(p.id);
-        else if (!mq.matches) { const w = Math.cos(a.t * 22) * (1 - a.t / len) * (a.k === 'place' ? .3 : .16); sx = 1 + w; sy = 1 - w; }
+        else if (!mq.matches) { const u = a.t / len, w = a.k === 'place' ? Math.sin(u * Math.PI) * (1 - u) * .12 : Math.cos(a.t * 22) * (1 - u) * .16; /* landing is one soft squash, no wobble */ sx = 1 + w; sy = 1 - w; }
       }
       petO.t = T + p.id * .37; petO.face = p.face || 1; petO.atk = p.atk || 0; petO.lv = p.lv || 1; petO.sleepy = p.hide > 0; petO.v = p.v || '';
       if (sx !== 1) { const fy = y + s * .42; ctx.save(); ctx.translate(x, fy); ctx.scale(sx, sy); TP.drawPet(ctx, p.k, 0, -s * .42, s, petO); ctx.restore(); }
@@ -609,12 +613,16 @@
         } else if (hover && !press) { cell = settle(placing, cellAt(hover.x, hover.y)); ghost = !!cell; }
         else if (cur.on) { cell = settle(placing, cur); ghost = true; }
         if (cell) { gx = (cell.c + .5) * s; gy = (cell.r + .5) * s; }
+        if (ghost) { // glides to a new spot instead of jumping there
+          const e = glide.on && !mq.matches ? 1 - Math.exp(-dt * 26) : 1; glide.x += (gx - glide.x) * e; glide.y += (gy - glide.y) * e; gx = glide.x; gy = glide.y;
+        }
         if (cell) {
           ok = TP.canPlace(g, placing, cell.c, cell.r);
-          ring((cell.c + .5) * s, (cell.r + .5) * s, TP.stats(placing, null, g.tricks).range || 0, ok);
-          foot(cell.c, cell.r, ok ? BUTTER : TOMATO, .6);
+          ring(gx, gy, TP.stats(placing, null, g.tricks).range || 0, ok);
+          foot(gx / s - .5, gy / s - .5, ok ? BUTTER : TOMATO, .6);
         }
       }
+      glide.on = ghost;
       if (selected) {
         const x = (selected.c + .5) * s, y = (selected.r + .5) * s;
         ring(x, y, selected.st.range || 0, true);

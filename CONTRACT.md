@@ -78,7 +78,7 @@ Screens (home, map, pets, game), dialogs, HUD, tray, loop, save and sync. App ow
 
 ## Pet groups, picks, xp and the hero shop (31 Dec 2026; replaces anything above about treats buying skills or pets tied to one level)
 - `TP.GROUPS`: Throwers, Splashers, Dazzlers, Helpers, five pets each. `TP.SLOTS` lists `{at, g}`: beating level `at` lets the player choose any pet left in group g. A pet's `u` only makes that list. `TP.rewards(n)` returns `{picks, heroes}`.
-- Captain, Luna, Sir Barksalot and Shadow join for free. Heroes with `treats` are bought once level `u` is beaten.
+- Boop, Wam, Shukshuk and Mango (ids `captain`, `luna`, `bark`, `shadow`) join for free. Heroes with `treats` are bought once level `u` is beaten.
 - Skills cost the pet's own xp (`TP.skillXP(i)`). `TP.waveXP(g, w)` shares a cleared wave's xp between the pets on the board by coins spent on them. Skills can also be learned from the upgrade panel during a level.
 - Save fields: `pals` (pets), `hired` (paid heroes), `gifts` (paid heroes an older save already had, never charged), `xp` (total earned per pet, learned tiers are subtracted). Saves without them keep every friend and skill they had, and treats once spent on skills are free again.
 - `node tools/campaign.mjs [diff] [levels] [seed]` plays like a new player with random picks and real xp. Run several seeds after changing levels or pets. Two short roads to two bowls are the hardest maps, so keep them out of the first 20 levels.
@@ -128,8 +128,11 @@ iOS 26 and later blur what lies under the status bar unless a fixed, full width,
 
 ## Free placement and the fifth upgrade (31 Dec 2026)
 - Pets stand anywhere. `p.c` and `p.r` may be fractions; the middle of a pet is still `c + .5, r + .5`. `TP.spotTrouble(g, c, r)` says why a spot is not free ('edge', 'path', 'prop', 'taken'), `TP.nearSpot` slides to the closest free one, which is what makes a finger good enough. Sizes: `TP.FOOT`, `TP.ROADHALF`, `TP.PROPR`. Never compare places with `===`.
+- Obstacles can be cleared for coins (`TP.clearCost`, `TP.clearProp`): 80, then 40 more each time. `g.spots` is every obstacle of the level, `g.props` the ones still there, `g.gone` the cleared ones, saved with the run. The board calls `api.onProp`, the app shows the price bubble.
+- While placing, a tap always places. On top of a friend it slides to right beside that friend.
 - Runs saved on whole tiles still load; a saved pet that would now stand on a road or a prop is paid back in full.
 - The ground is open with soft patches, no checkerboard. While placing, the board tints what a footprint may not touch.
 - `TP.TIERS` is 5. The fifth upgrades are in `LAST` in `js/skills.js`, 9 times the price of the pet and 2,000 XP. Their looks (`TP.drawLegend`, `LEGEND` colors) add rays, a crown and the pet's own shots circling it.
 - One path can go to 5 and the other stops at `TP.SIDE` (2), so 5/2 is the most a pet can have. `closed` now means a side path that is full. This replaces the older rule that the first upgrade locks the other path.
 - The bot plans whole paths; with `focus: 8` it saves up for legends. `--fit` tunes against the stronger of the two.
+- Hero names: Boop (`captain`), Wam (`luna`), Shukshuk (`bark`), Mango (`shadow`), Raya (`queen`), Anya (`sue`), Walter (`miso`), Berta (`puff`), Ryu (`ryu`). The ids never change, saves use them. The Shiba with the id `mango` is called Kiko, so the hero can be Mango.

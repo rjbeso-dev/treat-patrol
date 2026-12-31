@@ -125,11 +125,11 @@
     let nid = 1;
     for (const q of s.pets.slice(0, 400)) {
       if (!plain(q) || !(q.k === r.hero || team.includes(q.k)) || !Number.isFinite(q.c) || !Number.isFinite(q.r) || q.c < -.2 || q.r < -.2 || q.c > TP.W - .8 || q.r > TP.H - .8) continue;
-      if (pets.some(x => Math.hypot(x.c - q.c, x.r - q.r) < .5) || (q.k === r.hero && pets.some(x => x.k === q.k))) continue;
+      if (pets.some(x => Math.hypot(x.c - q.c, x.r - q.r) < .45) || (q.k === r.hero && pets.some(x => x.k === q.k))) continue;
       pets.push({ id: nid++, k: q.k, c: q.c, r: q.r, up: cleanUp(q), mode: ['first', 'last', 'close', 'strong'].includes(q.mode) ? q.mode : 'first', face: q.face === -1 ? -1 : 1, spent: num(q.spent, 0, 1e5) });
     }
     const tricks = TP.cleanTricks(r.tricks, 1e4), data = { v: 2, level: r.level, diff: r.diff, team, hero: r.hero, coins: num(s.coins, 0, 1e6), lives: Math.round(num(s.lives, 1, TP.DIFF[r.diff].lives + TP.trickSum(tricks, 'lives'))),
-      wave: s.wave, over: 0, t: num(s.t, 0, 1e7), ab: num(s.ab, 0, 120), ab2: num(s.ab2, 0, 120), hxp: Number.isFinite(s.hxp) ? clamp(s.hxp, 0, 1e5) : undefined, nid, dust: num(s.dust, 0, 1), pets };
+      wave: s.wave, over: 0, t: num(s.t, 0, 1e7), ab: num(s.ab, 0, 120), ab2: num(s.ab2, 0, 120), hxp: Number.isFinite(s.hxp) ? clamp(s.hxp, 0, 1e5) : undefined, nid, dust: num(s.dust, 0, 1), pets, gone: Array.isArray(s.gone) ? s.gone.filter(q => typeof q === 'string' && /^\d{1,2},\d{1,2}$/.test(q)).slice(0, 40) : [] };
     return { level: r.level, diff: r.diff, team, hero: r.hero, own: plain(r.own) ? cleanTree(r.own) : undefined, tricks, data };
   }
   function cleanTree(o) {
@@ -512,7 +512,7 @@
     screen = 'heroes';
     if (!heroPick) heroPick = unlocked(state.hero) ? state.hero : 'captain';
     const scene = h('canvas.scene', { 'aria-hidden': 'true' }), purse = h('span.purse', { 'aria-label': `${treats()} treats` }, svg('treat'), num(treats())), page = h('.heropage'), box = h('.herobox'), act = h('.heroact');
-    const row = h('nav.squad.nine', { 'aria-label': 'All heroes', style: { '--tone': HUE[4] } }, Object.keys(TP.HEROES).map(k => h('button.mate' + (unlocked(k) ? '' : forSale(k) ? '.shut.sale' : '.shut') + (canHire(k) ? '.up' : ''), { 'data-k': k, title: TP.def(k).n, onclick: () => { heroPick = k; shown = 0; paint(); say(TP.def(k).n); } }, petPic(k, 54, !unlocked(k) && !forSale(k)), h('b', null, NICK[k] || TP.def(k).n), h('i.dot'), unlocked(k) ? svg('tick', 'tick') : svg('lock', 'lock'))));
+    const row = h('nav.squad.nine', { 'aria-label': 'All heroes', style: { '--tone': HUE[4] } }, Object.keys(TP.HEROES).map(k => h('button.mate' + (unlocked(k) ? '' : forSale(k) ? '.shut.sale' : '.shut') + (canHire(k) ? '.up' : ''), { 'data-k': k, title: TP.def(k).n, onclick: () => { heroPick = k; shown = 0; paint(); say(TP.def(k).n); } }, petPic(k, 54, !unlocked(k) && !forSale(k)), h('b', null, TP.def(k).n), h('i.dot'), unlocked(k) ? svg('tick', 'tick') : svg('lock', 'lock'))));
     let shown = 0; // skill whose look is on the big picture
     function paint() {
       const k = heroPick, p = TP.def(k), have = unlocked(k), sale = forSale(k), short = sale ? p.treats - treats() : 0, Q = TP.HEROSKILLS[k], lead = have && state.hero === k;
@@ -524,7 +524,7 @@
           h('span.pic', null, skillPic(k, q, 40)), h('div', null, h('h3', null, q.n), h('p', null, q.d + (q.cd ? `. Ready again after ${q.cd} seconds` : ''))), h('span.lv', null, `Lv ${q.at}`))))));
       const buy = sale && btn('go', ['Buy', svg('treat'), num(p.treats)], () => { if (!canHire(k)) return; state.hired = cleanHired([...state.hired, k]); joined(null, k); });
       if (buy) buy.disabled = short > 0;
-      act.replaceChildren(...[lead ? h('span.leads', null, svg('tick'), 'Leads your team') : have ? btn('go', 'Choose as leader', () => { state.hero = k; persist(); sfx('unlock'); paint(); say(`${p.n} leads your team`); }) : buy || h('span.leads.no', null, svg('lock'), `Beat level ${p.u} to ${p.treats ? 'buy' : 'meet'} ${NICK[k] || p.n}`),
+      act.replaceChildren(...[lead ? h('span.leads', null, svg('tick'), 'Leads your team') : have ? btn('go', 'Choose as leader', () => { state.hero = k; persist(); sfx('unlock'); paint(); say(`${p.n} leads your team`); }) : buy || h('span.leads.no', null, svg('lock'), `Beat level ${p.u} to ${p.treats ? 'buy' : 'meet'} ${p.n}`),
         short > 0 && h('small', null, `${num(short)} more treats to go`)].filter(Boolean));
     }
     page.append(row, box);
@@ -536,7 +536,7 @@
     if (hero) state.hero = k; else if (state.team.length < 5) state.team.push(k);
     persist(); sfx('unlock'); if (d) d.close(true); if (hero) showHeroes(); else showPets(); say(`${p.n} joined the patrol`);
     const e = dialog({ cls: 'center.petdlg', title: 'Welcome to the patrol' }, h('.joined', null, h('div', null, petPic(k, 110), h('b', null, p.n), hero ? 'New hero' : 'New ' + TP.GROUPS[TP.groupOf(k)].one)),
-      h('p.sub.center', null, hero ? `${NICK[k] || p.n} leads your next level.` : 'Bring them along to earn XP for their skills.'),
+      h('p.sub.center', null, hero ? `${p.n} leads your next level.` : 'Bring them along to earn XP for their skills.'),
       h('.col', null, btn('go', 'Next level', () => { e.close(true); go('map'); openPrep(currentLevel()); }), h('.stack', null, btn('', 'Stay here', () => e.close()))));
   }
 
@@ -729,7 +729,7 @@
   function leaveGame(drop) {
     if (!game) return;
     if (!drop) keepRun();
-    window.removeEventListener('resize', game.paintBack); game.B.destroy(); game = null;
+    window.removeEventListener('resize', game.paintBack); window.removeEventListener('resize', game.unclear); game.B.destroy(); game = null;
   }
 
   function enterGame(g) {
@@ -768,7 +768,7 @@
       S.backAt = w + 'x' + hh + d; back.width = Math.round(w * d); back.height = Math.round(hh * d);
       const c = back.getContext('2d'); c.scale(d, d); TP.paintBackdrop(c, w, hh, TP.LEVELS[g.level].w);
     };
-    S.paintBack(); window.addEventListener('resize', S.paintBack);
+    S.paintBack(); window.addEventListener('resize', S.paintBack); window.addEventListener('resize', S.unclear = () => showClear(S, null));
     S.cards = [g.hero, ...g.team].map((k, i) => makeCard(S, k, i)); S.hero = S.cards[0]; u.pod.append(S.hero.el, h('.orbs', { role: 'group', 'aria-label': `${TP.def(g.hero).n}'s skills` }, u.skills), u.tools);
     S.B = TP.mountBoard(cv, {
       onPlace(k, c, r) {
@@ -779,10 +779,25 @@
         select(null); keepRun(); S.sig = '';
       },
       onPick(p) { if (game === S) { const was = S.picked; S.picked = p || null; if (p) S.menu = TP.isHero(p.k); else if (was && TP.isHero(was.k)) S.menu = false; if (S.sel) { S.sel = null; S.B.select(null); if (p) S.picked = p; } S.sig = S.traySig = ''; } },
+      onProp(o) { if (game === S) showClear(S, o); },
       onBadPlace(why) { if (game === S) toast(badPlace(why, S)); },
     });
     S.B.setGame(g);
     keepRun(); paintGame();
+  }
+  // a small price bubble at an obstacle: one tap clears it
+  function showClear(S, o) {
+    if (S.clear) { S.clear.el.remove(); S.clear = null; }
+    if (!o) return;
+    const g = S.g, cost = TP.clearCost(g), low = o.r < 2, A = S.B.point(o.c, o.r), Z = S.B.point(o.c, o.r + (low ? .55 : -.55)), box = S.u.board.getBoundingClientRect();
+    const el = h('button.clearit' + (low ? '.low' : ''), { 'aria-label': `Clear this obstacle for ${cost} coins`, onclick: () => {
+      if (!TP.clearProp(g, o)) return toast(`Needs ${Math.ceil(cost - g.coins)} more coins`);
+      showClear(S, null); say('Obstacle cleared'); keepRun(); S.sig = '';
+    } }, 'Clear', h('span.cost', null, svg('coin'), String(cost)));
+    S.u.board.append(el); S.clear = { el, cost, sel: S.sel };
+    const w = el.offsetWidth / 2, x = clamp(A.x, Math.max(w + 6, box.left + w), Math.min(innerWidth - w - 6, box.right - w));
+    el.style.left = x - box.left + 'px'; el.style.top = Z.y - box.top + 'px'; el.style.setProperty('--tip', A.x - x + 'px');
+    if (document.activeElement && document.activeElement.tagName === 'CANVAS' && document.activeElement.matches(':focus-visible')) el.focus();
   }
   function badPlace(why, S) {
     const w = String(why || '');
@@ -790,7 +805,7 @@
     if (/hero|once/i.test(w)) return 'Your hero is already on patrol';
     if (/path/i.test(w)) return 'Keep the path clear';
     if (/taken/i.test(w)) return 'Too close to another pet';
-    if (/prop/i.test(w)) return 'Something is in the way there';
+    if (/prop/i.test(w)) return 'Tap the obstacle to clear it first';
     if (/ /.test(w)) return w;
     return 'Pick a free spot next to the path';
   }
@@ -816,10 +831,9 @@
     if (price(k) > g.coins) { sfx('tap'); return toast(`${TP.def(k).n} needs ${Math.ceil(price(k) - g.coins)} more coins`); }
     sfx('tap'); select(game.sel === k ? null : k);
   }
-  const NICK = { captain: 'Captain', bark: 'Sir Bark', shadow: 'Shadow', queen: 'Queen', sue: 'Sue', miso: 'Miso', puff: 'Puff' };
   function makeCard(S, k, i) {
     const p = TP.def(k), cost = h('span.cost'), hero = TP.isHero(k);
-    const el = hero ? h('button.herobtn', { 'aria-keyshortcuts': '1' }, h('span.face'), h('b', { 'aria-hidden': 'true' })) : h('button.card', { 'aria-label': `${p.n}, ${p.cost} coins. ${p.d}`, 'aria-keyshortcuts': String(i + 1), style: { '--tone': TONE[p.ty || 'none'] } }, h('span.face', null, petPic(k, 42)), h('span.nm', null, NICK[k] || p.n), cost);
+    const el = hero ? h('button.herobtn', { 'aria-keyshortcuts': '1' }, h('span.face'), h('b', { 'aria-hidden': 'true' })) : h('button.card', { 'aria-label': `${p.n}, ${p.cost} coins. ${p.d}`, 'aria-keyshortcuts': String(i + 1), style: { '--tone': TONE[p.ty || 'none'] } }, h('span.face', null, petPic(k, 42)), h('span.nm', null, p.n), cost);
     let down = null, dragged = false;
     el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { S.u.tip.replaceChildren(h('b', null, p.n), p.d); S.u.tip.hidden = false; } });
     el.addEventListener('pointerleave', () => { S.u.tip.hidden = true; });
@@ -915,6 +929,7 @@
       S.sig = '';
     }
     if (!man) S.menu = false;
+    if (S.clear) { if (S.sel || S.picked || g.over) showClear(S, null); else S.clear.el.classList.toggle('poor', g.coins < S.clear.cost); }
     u.notes.classList.toggle('lift', !!S.menu); u.notes.classList.toggle('aside', !!S.sel); // room for the hero buttons, and a clear board while placing
     paintHero(S, man, hl);
     const sig = [g.coins | 0, g.lives, g.wave, g.active, g.over, g.pets.length, S.sel, S.picked && S.picked.id + '.' + S.picked.up + S.picked.mode, S.menu, man && man.mode, cool, cool2, hl, left, set, g.active ? g.foes.length + g.queue.length - g.qi : 0, state.speed, state.hints].join('|');
@@ -1022,7 +1037,7 @@
   const haul = n => n > 0 && h('p.haul', null, svg('treat'), `${n} treats earned`);
   const gains = S => [haul(S.treats), Object.keys(S.xp).length > 0 && h('.gains', null, S.g.team.filter(k => S.xp[k]).map(k => h('span' + (ready(k) ? '.fresh' : ''), { 'aria-label': `${TP.def(k).n} earned ${S.xp[k]} XP` }, petPic(k, 42), h('b', null, '+' + num(S.xp[k])))), h('small', null, 'XP earned'))];
   function tipFor(g) {
-    const foes = levelFoes(g.level), tips = ['Corners are the best spots, since foes pass them for longer.', 'Two pets high up one path often beat five small ones.', `Save ${TP.HEROES[g.hero].abn} for the most crowded moment.`];
+    const foes = levelFoes(g.level), tips = ['Corners are the best spots, since foes pass them for longer.', 'Something in a good spot? Tap it to clear it for coins.', 'Two pets high up one path often beat five small ones.', `Save ${TP.HEROES[g.hero].abn} for the most crowded moment.`];
     if (foes.includes('balloon') && !g.team.some(k => TP.def(k).dmg && TP.def(k).air)) return 'Balloons fly over some pets. Bring one that can reach them, like Mochi.';
     if (foes.includes('cucumber')) tips.push('Cucumbers are fast. Barks and snowballs help to stop a rush.');
     if (foes.includes('umbrella')) tips.push('Umbrellas block a bit of every hit, so pick pets with big single hits.');
@@ -1079,7 +1094,7 @@
     else if (e.key === 'q' || e.key === 'Q') useAbility();
     else if (e.key === 'w' || e.key === 'W') useAbility(true);
     else if (e.key === 'p' || e.key === 'P') openPause();
-    else if (e.key === 'Escape') { if (game.sel) select(null); else if (game.picked || game.menu) closePicked(); else openPause(); }
+    else if (e.key === 'Escape') { if (game.clear) showClear(game, null); else if (game.sel) select(null); else if (game.picked || game.menu) closePicked(); else openPause(); }
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (game) { keepRun(); openPause(); } }
