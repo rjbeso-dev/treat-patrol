@@ -132,7 +132,7 @@
     }
     const data = { v: 2, level: r.level, diff: r.diff, team, hero: r.hero, coins: num(s.coins, 0, 1e6), lives: Math.round(num(s.lives, 1, TP.DIFF[r.diff].lives)),
       wave: s.wave, over: 0, t: num(s.t, 0, 1e7), ab: num(s.ab, 0, 120), ab2: num(s.ab2, 0, 120), hxp: Number.isFinite(s.hxp) ? clamp(s.hxp, 0, 1e5) : undefined, nid, pets };
-    return { level: r.level, diff: r.diff, team, hero: r.hero, data };
+    return { level: r.level, diff: r.diff, team, hero: r.hero, own: plain(r.own) ? cleanTree(r.own) : undefined, data };
   }
   function cleanTree(o) {
     const out = {};
@@ -611,6 +611,7 @@
     } }, petPic(k, 46), h('span', null, TP.def(k).n), svg('tick', 'tick'));
     const heroes = h('.picks.heroes', { role: 'radiogroup', 'aria-label': 'Hero' }, Object.keys(TP.HEROES).filter(unlocked).map(k => pick(k, 'radio')));
     const pets = h('.picks', { role: 'group', 'aria-label': 'Pets' }, Object.keys(TP.PETS).filter(unlocked).map(k => pick(k)));
+    const teach = h('.teach', null, btn('butter', 'Learn new skills', () => { const k = team.find(ready); if (k) skillPet = k; d.close(true); state.team = team; persist(); go('skills'); }));
     const start = btn('go', 'Start', () => { state.team = team; state.hero = hero; state.diff = diff; d.close(true); startLevel(level, diff); });
     function paint() {
       [...seg.children].forEach((b, i) => b.setAttribute('aria-checked', String(i === diff)));
@@ -621,7 +622,8 @@
       for (const b of heroes.children) b.setAttribute('aria-checked', String(b.dataset.k === hero));
       for (const b of pets.children) b.setAttribute('aria-pressed', String(team.includes(b.dataset.k)));
       count.textContent = `${team.length} of 5`;
-      start.disabled = !team.length;
+      start.disabled = !team.length; const can = team.filter(ready); teach.hidden = !can.length; // skills are learned before a level
+      if (can.length) teach.firstChild.setAttribute('aria-label', `Learn new skills. ${can.map(k => TP.def(k).n).join(', ')} can learn`);
       chips.replaceChildren(...traits.map(t => { const sure = team.some(k => TP.counters(k, t, state.tree[k]));
         return h('span.chip' + (sure ? '' : '.bad'), { title: sure ? 'Your team can handle these' : 'Nobody on this team can handle these yet' }, traitPic(t), TP.TRAITS[t].n, sure && svg('tick')); }));
       plan.replaceChildren(...traits.map(t => {
@@ -631,7 +633,7 @@
     }
     paint();
     const d = dialog({ title: TP.LEVELS[level].n, cls: 'wide.prep' }, seg, about, heat, best, chips,
-      h('h3', null, 'Hero'), heroes, h('h3', null, 'Pets', count), pets,
+      h('h3', null, 'Hero'), heroes, h('h3', null, 'Pets', count), pets, teach,
       h('h3', null, 'Foes in this level', h('span', null, `${TP.LEVELS[level].waves} waves`)),
       h('.foerow', null, levelFoes(level).map(k => h('span', { role: 'img', 'aria-label': TP.FOES[k].n, title: TP.FOES[k].n }, foePic(k, 38)))),
       traits.length > 0 && h('h3', null, 'Plan for these', btn('link', 'Skill trees', () => { d.close(true); state.team = team; persist(); go('skills'); })), plan,
@@ -645,17 +647,17 @@
     const team = fillTeam(state.team).filter((k, i, a) => state.team.includes(k) || a.length < 1);
     if (!team.length) team.push('mochi');
     const hero = unlocked(state.hero) ? state.hero : 'captain';
-    enterGame(TP.newGame({ level, diff, team, hero, own: state.tree, auto: true }));
+    enterGame(TP.newGame({ level, diff, team, hero, own: cleanTree(state.tree), auto: true }));
   }
   function resume(run) {
     try {
-      enterGame(TP.newGame({ level: run.level, diff: run.diff, team: run.team, hero: run.hero, run: run.data, own: state.tree, auto: true }));
+      enterGame(TP.newGame({ level: run.level, diff: run.diff, team: run.team, hero: run.hero, run: run.data, own: run.own || cleanTree(state.tree), auto: true }));
     } catch (e) { state.run = null; persist(); go('map'); }
   }
   function keepRun() {
     if (!game || game.g.over) return;
     const g = game.g;
-    state.run = { level: g.level, diff: g.diff, team: [...g.team], hero: g.hero, data: TP.saveRun(g) };
+    state.run = { level: g.level, diff: g.diff, team: [...g.team], hero: g.hero, own: g.own, data: TP.saveRun(g) }; // own = what the pets knew when the level began
     persist();
   }
   function leaveGame(drop) {
@@ -681,12 +683,11 @@
     u.sec = h('span.sec', { 'aria-hidden': 'true' }); u.sec2 = h('span.sec', { 'aria-hidden': 'true' });
     u.ab = h('button.ab', { onclick: () => useAbility(), title: `${ab.abn}. ${ab.abd}`, 'aria-label': ab.abn }, svg(ab.ab), u.sec);
     u.ab2 = h('button.ab.two', { onclick: () => useAbility(true), title: `${Q[2].n}. ${Q[2].d}`, 'aria-label': Q[2].n }, TP.artPic(TP.POWERART[g.hero], 34), u.sec2, lock(Q[2]));
-    // the hero lives in a round button at the bottom left; the five skills open from it
+    // the hero lives in a round button at the bottom left with the five skills in a ring around it
     u.skills = Q.map((q, i) => i === 0 ? u.ab : i === 2 ? u.ab2 : h('button.ab.perk', { title: `${q.n}. ${q.d}`, 'aria-label': `${q.n}, level ${q.at}`, onclick: () => { sfx('tap'); toast((S.hl >= q.at ? `${q.n}. ` : `${q.n} comes at level ${q.at}. `) + q.d, 3); } }, skillPic(g.hero, q, 34), lock(q)));
     u.aim = h('span'); const man = () => g.pets.find(p => p.k === g.hero), hd = TP.def(g.hero);
-    u.fan = h('.fan', { hidden: true, role: 'group', 'aria-label': `${hd.n}'s skills` }, h('.orbs', null, u.skills), h('.tools', null,
-      hd.dmg && hd.kind !== 'pulse' && h('button.mini', { title: 'Who to target first', onclick: () => { const p = man(); if (p) { p.mode = TP.MODES[(TP.MODES.indexOf(p.mode) + 1) % TP.MODES.length]; keepRun(); S.sig = ''; } } }, svg('range'), u.aim),
-      h('button.mini', { 'aria-label': `Pick up ${hd.n}`, onclick: () => { const p = man(); if (p) { TP.sell(g, p); closePicked(); keepRun(); } } }, 'Move')));
+    u.tools = h('.tools', { hidden: true }, hd.dmg && hd.kind !== 'pulse' && h('button.mini', { title: 'Who to target first', onclick: () => { const p = man(); if (p) { p.mode = TP.MODES[(TP.MODES.indexOf(p.mode) + 1) % TP.MODES.length]; keepRun(); S.sig = ''; } } }, svg('range'), u.aim),
+      h('button.mini', { 'aria-label': `Pick up ${hd.n}`, onclick: () => { const p = man(); if (p) { TP.sell(g, p); closePicked(); keepRun(); } } }, 'Move'));
         u.tray = h('.tray'); u.toast = h('.toast', { hidden: true, role: 'status' });
     u.hint = h('.hint', { hidden: true }, u.hintText = h('span', { role: 'status' }), h('button', { 'aria-label': 'Hide hints', onclick: () => { state.hints = true; persist(); S.sig = ''; } }, svg('close')));
     u.board = h('.board', null, cv, u.toast); u.tip = h('.tip', { hidden: true, 'aria-hidden': 'true' });
@@ -702,7 +703,7 @@
       const c = back.getContext('2d'); c.scale(d, d); TP.paintBackdrop(c, w, hh, TP.LEVELS[g.level].w);
     };
     S.paintBack(); window.addEventListener('resize', S.paintBack);
-    S.cards = [g.hero, ...g.team].map((k, i) => makeCard(S, k, i)); S.hero = S.cards[0]; u.pod.append(S.hero.el, u.fan);
+    S.cards = [g.hero, ...g.team].map((k, i) => makeCard(S, k, i)); S.hero = S.cards[0]; u.pod.append(S.hero.el, h('.orbs', { role: 'group', 'aria-label': `${TP.def(g.hero).n}'s skills` }, u.skills), u.tools);
     S.B = TP.mountBoard(cv, {
       onPlace(k, c, r) {
         if (game !== S) return;
@@ -733,7 +734,7 @@
   function select(k) { if (!game) return; if (k && game.picked) { game.B.deselect(); game.picked = null; } game.sel = k; game.B.select(k); game.sig = game.traySig = ''; }
   function tapCard(k) {
     const g = game.g;
-    if (TP.isHero(k) && heroOut(g)) { // the round button opens and closes the skills
+    if (TP.isHero(k) && heroOut(g)) { // the round button shows who to target and Move
       const open = !game.menu; sfx('tap'); if (game.picked) closePicked(); game.menu = open; game.sig = ''; return;
     }
     if (price(k) > g.coins) { sfx('tap'); return toast(`${TP.def(k).n} needs ${Math.ceil(price(k) - g.coins)} more coins`); }
@@ -800,17 +801,13 @@
       const n = p.up[i], is = TP.pathState(g, p, i), u = P.t[Math.min(n, 3)], cost = is === 'ok' ? TP.upgradeCost(g, p, i) : null;
       const top = h('.lane', null, h('span', null, P.n), h('span.pips', { role: 'img', 'aria-label': `${n} of 4` }, [0, 1, 2, 3].map(q => h('i' + (q < n ? '.on' : '')))));
       const look = lookAt(p.k, i, is === 'max' ? 4 : n + 1);
-      return h('button.path.p' + i + '.' + is, { 'data-cost': cost, 'aria-disabled': is === 'ok' || (is === 'learn' && TP.skillXP(n) <= xpOf(p.k)) ? null : 'true', onclick: () => {
-        if (is === 'learn') { // enough xp: learn it on the spot, the coins come next
-          const need = TP.skillXP(n) - xpOf(p.k);
-          if (state.tree[p.k][i] !== n || need > 0) return toast(`${num(Math.max(0, need))} more XP to learn ${u.n}`, 2.5);
-          state.tree[p.k][i]++; persist(); sfx('unlock'); toast(`${d.n} learned ${u.n}`, 2); S.sig = S.traySig = ''; return;
-        }
+      return h('button.path.p' + i + '.' + is, { 'data-cost': cost, 'aria-disabled': is === 'ok' ? null : 'true', onclick: () => {
+        if (is === 'learn') return toast(`${d.n} has not learned ${u.n}. Learn it on the Skills screen before a level`, 3);
         if (is === 'closed') return toast('This pet already picked its path', 2.5);
         if (is !== 'ok') return;
         if (TP.upgrade(g, p, i)) { say(`${d.n}: ${u.n}`); redo(); } else toast(`Needs ${Math.ceil(cost - g.coins)} more coins`);
       } }, top, is !== 'closed' && h('span.wear', null, petPic(p.k, 64, false, look)), h('b', null, is === 'max' ? 'Fully grown' : is === 'closed' ? 'Path closed' : u.n), h('span.what', null, is === 'max' ? u.n : is === 'closed' ? 'The other path was chosen' : u.d),
-        is === 'ok' ? h('span.cost', null, svg('coin'), String(cost)) : is === 'learn' ? h('span.cost' + (TP.skillXP(n) <= xpOf(p.k) ? '.good' : ''), null, TP.skillXP(n) <= xpOf(p.k) ? 'Learn' : null, xpTag(TP.skillXP(n))) : null);
+        is === 'ok' ? h('span.cost', null, svg('coin'), String(cost)) : is === 'learn' ? h('span.cost', null, svg('lock'), 'Not learned') : null);
     })));
   }
 
@@ -869,9 +866,9 @@
     u.ab.setAttribute('aria-disabled', String(!ready)); setText(u.sec, cool || '');
     const on2 = hl >= Q[2].at, ready2 = on2 && g.active && !cool2;
     u.skills.forEach((b, i) => b.classList.toggle('locked', hl < Q[i].at));
-    const hb = S.hero.el; u.fan.hidden = !S.menu; u.pod.parentNode.classList.toggle('fanned', !!S.menu); hb.classList.toggle('open', !!S.menu); hb.classList.toggle('in', !out); hb.classList.toggle('ready', ready || ready2); hb.classList.toggle('sel', S.sel === g.hero);
+    const hb = S.hero.el; u.tools.hidden = !S.menu; hb.classList.toggle('open', !!S.menu); hb.classList.toggle('in', !out); hb.classList.toggle('sel', S.sel === g.hero);
     setText(hb.lastChild, out ? hl : 'Place'); setText(u.aim, man ? MODE[man.mode] : ''); if (out) hb.setAttribute('aria-expanded', String(!!S.menu)); else hb.removeAttribute('aria-expanded');
-    hb.setAttribute('aria-label', out ? `${d.n}, level ${hl}. Skills` : `Place ${d.n}, your hero`); hb.title = out ? `${d.n}, level ${hl}${TP.HEROLV.xp[hl] ? `, ${Math.floor(g.hxp - TP.HEROLV.xp[hl - 1])} of ${TP.HEROLV.xp[hl] - TP.HEROLV.xp[hl - 1]} XP` : ', top level'}` : `Drag ${d.n} onto the board`;
+    hb.setAttribute('aria-label', out ? `${d.n}, level ${hl}. Target and move` : `Place ${d.n}, your hero`); hb.title = out ? `${d.n}, level ${hl}${TP.HEROLV.xp[hl] ? `, ${Math.floor(g.hxp - TP.HEROLV.xp[hl - 1])} of ${TP.HEROLV.xp[hl] - TP.HEROLV.xp[hl - 1]} XP` : ', top level'}` : `Drag ${d.n} onto the board`;
     u.ab2.classList.toggle('ready', ready2); u.ab2.classList.toggle('cool', cool2 > 0); u.ab2.classList.toggle('off', !on2 || (!g.active && !cool2)); u.ab2.setAttribute('aria-disabled', String(!ready2)); setText(u.sec2, cool2 || '');
     // hints
     const hint = hintFor(g);
