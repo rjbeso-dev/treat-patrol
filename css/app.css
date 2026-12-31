@@ -29,6 +29,13 @@ svg { display: block; width: 24px; height: 24px; flex: none; }
 
 #app, .screen { position: absolute; inset: 0; }
 .screen { overflow: hidden; }
+/* see mount() in app.js. It must be fixed, full width, solid and at least 12px high to count */
+.cap { display: none; }
+@supports (-webkit-touch-callout: none) { @media (orientation: portrait) {
+  :root { --st: max(12px, env(safe-area-inset-top, 0px)); --cap: max(12px, calc(var(--st) - 20px)); }
+  .cap { display: block; position: fixed; top: 0; left: 0; right: 0; height: var(--cap); z-index: 9; pointer-events: none; background-color: var(--top); }
+  .cap::after { content: ""; position: absolute; top: 100%; left: 0; right: 0; height: calc(var(--st) - var(--cap)); background: linear-gradient(var(--top), transparent); }
+} }
 .scroll { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
 
 /* buttons: solid darker bottom edge */

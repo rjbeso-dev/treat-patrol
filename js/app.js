@@ -324,7 +324,12 @@
 
   /* ---------- screens ---------- */
   let screen = 'home', view = null, game = null; // game = live session, see enterGame
-  function mount(el) { root.replaceChildren(el); view = el; }
+  // iPhones frost whatever lies under the status bar unless something solid is pinned there: .cap is that strip, in the color of the screen's top edge
+  function mount(el, top = '#ff9d8a') {
+    root.replaceChildren(el, h('i.cap', { 'aria-hidden': 'true', style: { '--top': top } })); view = el;
+    document.body.style.backgroundColor = top;
+    const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = top;
+  }
   const from = { pets: 'home', skills: 'pets' };
   function go(name, back) {
     const now = game ? 'map' : screen;
@@ -695,7 +700,7 @@
     mount(h('main.screen.game', { style: { '--sky': world.sky, '--road': world.path, '--edge2': world.edge } }, back, h('.play', null,
       h('.hud', null, u.pLives, u.pCoins, h('.pill.wave', null, h('span.count', null, h('span.word', null, 'Wave '), u.wave), u.trail), u.speed, icoBtn('pause', 'Pause', openPause)),
       h('.where', null, h('h1', null, TP.LEVELS[g.level].n), `${world.n}, level ${g.level + 1}, ${TP.DIFF[g.diff].n}`),
-      u.board, u.row = h('.waverow', null, u.next, u.start), h('.shelf', null, u.tray, u.tip), u.up, u.pod = h('.heropod'))));
+      u.board, u.row = h('.waverow', null, u.next, u.start), h('.shelf', null, u.tray, u.tip), u.up, u.pod = h('.heropod'))), world.sky);
     S.paintBack = () => {
       const w = back.clientWidth, hh = back.clientHeight, d = Math.min(2, window.devicePixelRatio || 1);
       if (!w || !hh || S.backAt === w + 'x' + hh + d) return;

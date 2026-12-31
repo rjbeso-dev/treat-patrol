@@ -113,3 +113,6 @@ Every road leaves the board through an edge, the way it came in. The last point 
 
 ### Enemy banner
 `.notes` along the bottom of the board holds short toasts and the enemy banner (`.news`). `waveBegan` queues one card for each boss, each foe the player has never met and each special power new to this level; `nextNews` shows them for 5 seconds each. The banner hides while a pet is being placed and moves up on upright screens while the hero buttons are open.
+
+### iPhone status bar
+iOS 26 and later blur what lies under the status bar unless a fixed, full width, solid element sits at the very top. `mount(el, top)` adds that strip (`.cap`) in the color of the screen's top edge; the CSS shows it only on upright iPhones and iPads. Do not add `apple-mobile-web-app-status-bar-style: black-translucent`, it brings the blur back.
