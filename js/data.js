@@ -80,11 +80,11 @@
     { id:'snow',  n:'Snowy hill',      g1:'#eaf6fb', g2:'#dceef7', path:'#a9cbe3', edge:'#7ba7c9', deco:'#3f9a86', sky:'#bfe2f5' },
     { id:'roof',  n:'Moonlit rooftops',g1:'#c9654f', g2:'#bd5a46', path:'#f0c9a0', edge:'#8a3a32', deco:'#ffd45e', sky:'#28566b' },
   ];
-  // paths: corner points in cell coordinates. The first is off the board (entry), the last is the treat bowl.
+  // paths: corner points in cell coordinates. The first is off the board (entry), and so is the last: the treat bowl stands where the road leaves the board.
   TP.LEVELS = [
-    { n:'First patrol',   w:0, waves:10,  paths:[[[-1,1],[7,1],[7,4],[1,4],[1,7],[7,7],[7,9]]] },
-    { n:'Garden gate',    w:0, waves:12,  paths:[[[1,-1],[1,8],[4,8],[4,2],[7,2],[7,9]]] },
-    { n:'Kennel corner',  w:0, waves:14,  paths:[[[9,1],[2,1],[2,3],[6,3],[6,6],[1,6],[1,9],[7,9]]] },
+    { n:'First patrol',   w:0, waves:10,  paths:[[[-1,1],[7,1],[7,4],[1,4],[1,7],[7,7],[7,11]]] },
+    { n:'Garden gate',    w:0, waves:12,  paths:[[[1,-1],[1,8],[4,8],[4,2],[7,2],[7,11]]] },
+    { n:'Kennel corner',  w:0, waves:14,  paths:[[[9,1],[2,1],[2,3],[6,3],[6,6],[1,6],[1,9],[9,9]]] },
     { n:'Boardwalk',      w:1, waves:16,  paths:[[[4,-1],[4,2],[1,2],[1,5],[7,5],[7,8],[3,8],[3,10]]] },
     { n:'Vroom arrives',     w:1, waves:18, paths:[[[-1,2],[3,2],[3,5],[1,5],[1,8],[5,8],[5,3],[7,3],[7,9]]] },
     { n:'Two umbrellas',  w:1, waves:20, paths:[[[-1,1],[4,1],[4,5],[1,5],[1,9],[4,9]],[[9,2],[7,2],[7,7],[4,7],[4,9]]] },

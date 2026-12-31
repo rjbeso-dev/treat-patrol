@@ -634,17 +634,16 @@
       if (!simple) tile(ctx, id, c, r, W, rnd);
     }
     const rs = L0.paths.map((p, i) => route(p, level + '.' + i)), end = rs[0][rs[0].length - 1], ends = rs.map(r => r[r.length - 1]).filter((e, i, a) => a.findIndex(o => o.x === e.x && o.y === e.y) === i);
-    const all = (width, color, dy = 0, plaza = 0) => {
+    const all = (width, color, dy = 0) => {
       ctx.save(); ctx.translate(0, dy); ctx.strokeStyle = ctx.fillStyle = color; ctx.lineWidth = width;
-      rs.forEach(r => { trace(ctx, r); ctx.stroke(); });
-      ends.forEach(e => { ctx.beginPath(); ctx.arc(e.x, e.y, plaza, 0, TAU); ctx.fill(); }); ctx.restore();
+      rs.forEach(r => { trace(ctx, r); ctx.stroke(); }); ctx.restore();
     };
     const outline = mix(W.edge, OUT, 0.35), lite = mix(W.path, '#ffffff', 0.35), dim = mix(W.path, W.edge, 0.4);
-    all(1.0, 'rgba(74,43,41,.16)', 0.07, 0.58);
-    if (simple) { all(1.0, outline, 0, 0.62); all(0.8, W.path, 0, 0.52); return { W, rs, end, ends }; }
-    all(0.97, outline, 0.02, 0.57); all(0.91, W.edge, 0, 0.54);
-    if (W.id === 'snow') all(0.93, '#ffffff', -0.035, 0.55);
-    all(0.77, dim, 0, 0.47); all(0.75, W.path, 0.025, 0.46);
+    all(1.0, 'rgba(74,43,41,.16)', 0.07);
+    if (simple) { all(1.0, outline); all(0.8, W.path); return { W, rs, end, ends }; }
+    all(0.97, outline, 0.02); all(0.91, W.edge);
+    if (W.id === 'snow') all(0.93, '#ffffff', -0.035);
+    all(0.77, dim); all(0.75, W.path, 0.025);
     // details along the route; the second route skips anything the first already covered
     const used = [], free = (x, y, d) => !used.some(u => Math.hypot(u[0] - x, u[1] - y) < d);
     const planks = look === 'planks', slabs = look === 'slabs';
@@ -680,11 +679,6 @@
       }
       used.push(...mine);
     });
-    // landing pad for the bowl
-    for (const e of ends) {
-      ctx.fillStyle = mix(W.path, W.edge, 0.22); ctx.beginPath(); ctx.arc(e.x, e.y, 0.455, 0, TAU); ctx.fill();
-      ctx.setLineDash([0.1, 0.12]); ctx.lineCap = 'butt'; ctx.strokeStyle = lite; ctx.lineWidth = 0.04; ctx.beginPath(); ctx.arc(e.x, e.y, 0.4, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'round';
-    }
     // a little wooden bridge where one road runs over another
     for (const q of crossings(level)) {
       ctx.save(); ctx.translate(q.x + 0.5, q.y + 0.5); if (!q.flat) ctx.rotate(Math.PI / 2);
@@ -750,7 +744,7 @@
     }
     done.sort((a, b) => a.r - b.r).forEach(p => drawProp(c, g.W.id, p, 1.3));
     c.restore();
-    g.ends.forEach(e => TP.drawBowl(c, Math.min(TP.W - 1, e.x) * s, Math.min(TP.H - 0.95, e.y) * s, s * 1.9, 0));
+    g.ends.forEach(e => TP.drawBowl(c, Math.max(1, Math.min(TP.W - 1, e.x)) * s, Math.max(1, Math.min(TP.H - 0.95, e.y)) * s, s * 1.9, 0));
     cv.style.width = px + 'px'; cv.style.height = h + 'px';
     thumbs.set(key, cv);
     return cv;

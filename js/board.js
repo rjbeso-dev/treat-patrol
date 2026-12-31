@@ -270,7 +270,7 @@
         case 'leak':
           if (!mq.matches) shake = .3;
           wash(TOMATO, .16, .3);
-          addText('-' + (e.n || 1), x, y - .4, '#ff8b78', .46);
+          addText('-' + (e.n || 1), x, y - .8, '#ff8b78', .46);
           spray(HEART, 4, x, y - .2, 1.6, .6, .12, TOMATO, 1.5);
           sfx('leak'); break;
         case 'place': {
@@ -306,7 +306,7 @@
         }
         case 'ability': ability(e); sfx('ability'); break;
         case 'wave': sfx('wave'); break;
-        case 'waveEnd': if (e.bonus) { const b = bowlAt(0); addText('+' + e.bonus, b[0], b[1] - .6, BUTTER, .5); } sfx('coin'); break;
+        case 'waveEnd': if (e.bonus) { const b = bowlAt(0); addText('+' + e.bonus, b[0], b[1] - .9, BUTTER, .5); } sfx('coin'); break;
         case 'bossIn':
           if (!mq.matches) shake = .22;
           addMark('pulse', clamp(x, .5, W - .5), clamp(y, .5, H - .5), 2.4, .7, TOMATO);
@@ -611,11 +611,6 @@
           cellBox(cell.c, cell.r, ok ? BUTTER : TOMATO, .5);
         }
       }
-      for (let i = 0; i < g.paths.length; i++) {
-        const b = bowlAt(i);
-        if (i && b[0] === bowlAt(0)[0] && b[1] === bowlAt(0)[1]) continue; // two paths, one bowl
-        TP.drawBowl(ctx, b[0] * s, b[1] * s, s, 1 - clamp(g.lives / g.maxLives, 0, 1));
-      }
       if (selected) {
         const x = (selected.c + .5) * s, y = (selected.r + .5) * s;
         ring(x, y, selected.st.range || 0, true);
@@ -657,6 +652,11 @@
       ctx.restore();
 
       drawFrame();
+      for (let i = 0; i < g.paths.length; i++) { // the bowl stands in the exit, over the frame, as far out as the screen allows
+        const b = bowlAt(i), k = .5 * s;
+        if (i && b[0] === bowlAt(0)[0] && b[1] === bowlAt(0)[1]) continue; // two paths, one bowl
+        TP.drawBowl(ctx, clamp(b[0] * s, k - ox, W * s + ox - k), clamp(b[1] * s, k - oy, H * s + oy - k), s * 1.1, 1 - clamp(g.lives / g.maxLives, 0, 1));
+      }
       const away = ghost && press && (press.x < 0 || press.x > cw || press.y - press.lift < s * .5 || press.y - press.lift > ch - s * .5);
       if (ghost && !away) { const px = paintGhost(); ctx.globalAlpha = ok || (press && !cell) ? .88 : .5; ctx.drawImage(float, gx - px / 2, gy - px / 2, px, px); ctx.globalAlpha = 1; }
       floatGhost(away);

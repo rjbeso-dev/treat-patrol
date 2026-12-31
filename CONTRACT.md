@@ -107,3 +107,6 @@ Screens (home, map, pets, game), dialogs, HUD, tray, loop, save and sync. App ow
 - Skills screen: `.squad` shows all 20 pets, one tap picks one; a locked pet opens its card.
 - In a level the hero is `.herobtn` inside `.heropod` at the bottom left: drag it to place the hero. The five skills are always visible, fanned around it on a quarter round wooden panel tucked into the screen corner (`.heropod::before`; bottom right on sideways screens where the board fills the left) (`.orbs`; `.ab` and `.ab.two` are the powers, `.perk` the rest). Tapping the hero shows `.tools` (target and Move).
 - Skills are learned only outside a level. `g.own` is a copy of the skill tree taken when the level starts, saved as `run.own`; runs saved before that use the tree at the time they are resumed.
+
+### Exits
+Every road leaves the board through an edge, the way it came in. The last point of a path in `TP.LEVELS` is one cell outside the board, like the first. `buildPaths` stops the road right on the edge, and `board.js` draws the bowl there, over the wooden frame. `tools/run-out.mjs` made the exits; run it again after `tools/make-levels.mjs` (`--dry` only reports). Pets saved on a tile that is road or decoration now are paid back in full.
