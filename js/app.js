@@ -623,7 +623,7 @@
           h('.about', null, h('h2', null, d.n), h('p', null, d.ty ? TP.TYPES[d.ty] + ' attack' : 'Helps the others'), h('span.purse', { role: 'img', 'aria-label': `${xpOf(k)} XP to spend` }, xpTag(xpOf(k))))),
         h('.waybox', null, h('.waytabs', { role: 'tablist', 'aria-label': 'Paths' }, tabs),
           P.map((path, p) => h('section.way.p' + p + (p === skillWay ? '.on' : ''), { 'aria-label': path.n }, h('h2', null, path.n, pips(t[p])), h('ol', null, path.t.map((u, i) => step(k, p, i)))))),
-        h('p.line', null, 'Learn both. Each pet you place uses one path.'));
+        h('p.line', null, 'Learn both. One path can go all the way, the other stops at 2.'));
       if (!shown) shown = lookAt(k, skillWay, t[skillWay]);
       mark(); paintSquad();
       const w = Math.ceil(innerWidth / 2), hh = Math.ceil(innerHeight / 2); scene.width = w; scene.height = hh; const c = scene.getContext('2d'); c.scale(.5, .5); TP.paintBackdrop(c, w * 2, hh * 2, SCENE[g]);
@@ -882,10 +882,10 @@
       const look = lookAt(p.k, i, is === 'max' ? TP.TIERS : n + 1);
       return h('button.path.p' + i + '.' + is, { 'data-cost': cost, 'aria-disabled': is === 'ok' ? null : 'true', onclick: () => {
         if (is === 'learn') return toast(`${d.n} has not learned ${u.n}. Learn it under Pet paths before a level`, 3);
-        if (is === 'closed') return toast('This pet already picked its path', 2.5);
+        if (is === 'closed') return toast('Only one path can go past 2 upgrades', 2.5);
         if (is !== 'ok') return;
         if (TP.upgrade(g, p, i)) { say(`${d.n}: ${u.n}`); redo(); } else toast(`Needs ${Math.ceil(cost - g.coins)} more coins`);
-      } }, top, is !== 'closed' && h('span.wear', null, petPic(p.k, 64, false, look)), h('b', null, is === 'max' ? 'Fully grown' : is === 'closed' ? 'Path closed' : u.n), h('span.what', null, is === 'max' ? u.n : is === 'closed' ? 'The other path was chosen' : u.d),
+      } }, top, is !== 'closed' && h('span.wear', null, petPic(p.k, 64, false, look)), h('b', null, is === 'max' ? 'Fully grown' : is === 'closed' ? 'Stops at 2' : u.n), h('span.what', null, is === 'max' ? u.n : is === 'closed' ? 'Only one path goes further' : u.d),
         is === 'ok' ? h('span.cost', null, svg('coin'), String(cost)) : is === 'learn' ? h('span.cost', null, svg('lock'), 'Not learned') : null);
     })));
   }

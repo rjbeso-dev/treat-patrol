@@ -131,4 +131,5 @@ iOS 26 and later blur what lies under the status bar unless a fixed, full width,
 - Runs saved on whole tiles still load; a saved pet that would now stand on a road or a prop is paid back in full.
 - The ground is open with soft patches, no checkerboard. While placing, the board tints what a footprint may not touch.
 - `TP.TIERS` is 5. The fifth upgrades are in `LAST` in `js/skills.js`, 9 times the price of the pet and 2,000 XP. Their looks (`TP.drawLegend`, `LEGEND` colors) add rays, a crown and the pet's own shots circling it.
+- One path can go to 5 and the other stops at `TP.SIDE` (2), so 5/2 is the most a pet can have. `closed` now means a side path that is full. This replaces the older rule that the first upgrade locks the other path.
 - The bot plans whole paths; with `focus: 8` it saves up for legends. `--fit` tunes against the stronger of the two.

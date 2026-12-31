@@ -138,8 +138,9 @@
     for (const k in out) out[k] = Math.max(1, Math.round(out[k] * (1 + TP.trickSum(g.tricks, 'xp'))));
     return out;
   };
-  // the first upgrade picks the path for good. Pets from older saves that hold both keep growing the taller one
-  TP.tierOpen = (up, path) => up[path] < TP.TIERS && (!up[1 - path] || up[path] > up[1 - path] || (up[path] === up[1 - path] && path === 0));
+  // like Bloons: one path can go all the way, the other stops at TP.SIDE upgrades. Very old saves with two tall paths keep growing the taller one
+  TP.SIDE = 2;
+  TP.tierOpen = (up, path) => { const n = up[path], m = up[1 - path] || 0; return n < TP.TIERS && (n < TP.SIDE || m <= TP.SIDE || n > m || (n === m && !path)); };
   /* Heroes start every level at level 1 and grow to 10 with the xp of beaten foes. All foes of a level together are worth TP.HEROMAX xp.
      Skills come at 1, 3, 5, 7 and 10: a power, a buff, a second power, another buff, and the final form.
      to = who a buff helps: sp (cat or dog), g (group) or all. e = dmg, rate, range (added), see, hits. pic = the face shown for it.
