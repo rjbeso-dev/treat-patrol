@@ -729,7 +729,10 @@
     const lv = o.lv || 1;
     if (!o.silhouette) { ctx.fillStyle = 'rgba(74,43,41,.16)'; ctx.beginPath(); ctx.ellipse(0, lv > 1 ? 47 : 42.5, lv > 1 ? 43 : 27, 5.5, 0, 0, TAU); ctx.fill(); }
     if (look && look.t > 3 && !o.silhouette) { ctx.save(); if (!still && !calm.matches) ctx.rotate(t * .35); L('glow'); ctx.restore(); }
+    const legend = look && look.t > 4 && !o.silhouette;
+    if (legend) { ctx.translate(0, 5); ctx.scale(1.1, 1.1); TP.drawLegend(ctx, look, still || calm.matches ? .7 : t, false); }
     if (lv > 1) { L(lv > 2 ? 'cush3' : 'cush2'); ctx.translate(0, -3); }
+    if (legend) ctx.save();
 
     // whole body hop and squash, anchored at the feet
     const kick = move === 'recoil' || move === 'jitter';
@@ -783,6 +786,7 @@
       ctx.restore();
     }
 
+    if (legend) { ctx.restore(); TP.drawLegend(ctx, look, still || calm.matches ? .7 : t, true); }
     // small live extras
     if (!o.silhouette) {
       if (sleepy) zeds(ctx, t);
@@ -886,7 +890,8 @@
       im.style.width = im.style.height = px + 'px';
       const g = im.getContext('2d');
       g.scale(2, 2);
-      TP.drawPet(g, k, px / 2, px * .535, px * .92, { still: true, silhouette: sil, v });
+      const big = v.endsWith('|5'); // a legend needs room for its crown and rays
+      TP.drawPet(g, k, px / 2, px * (big ? .59 : .535), px * (big ? .7 : .92), { still: true, silhouette: sil, v });
       icons.set(key, im);
     }
     return im;

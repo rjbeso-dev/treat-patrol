@@ -48,7 +48,7 @@
     let press = null;            // the active pointer, see begin()
     let cur = { c: 4, r: 5, on: false };
     let shake = 0, washCol = '', washT = 0, washLen = 1, washA = 0, party = 0, rain = 0;
-    let freePath = null, freeCount = -1, freeFor = null;
+    let busy = null, busyS = 0, freeCount = -1, freeFor = null;
     const anims = new Map();     // pet id -> {k:'place'|'up', t}
     const ents = [], marks = [], texts = [];
     const parts = Array.from({ length: MAXP }, () => ({ on: false, k: 0, x: 0, y: 0, vx: 0, vy: 0, g: 0, t: 0, life: 1, r: 0, a: 0, va: 0, col: '' }));
@@ -96,13 +96,12 @@
     }
 
     // ---------- rules ----------
-    const cellAt = (x, y) => { const c = Math.floor((x - ox) / s), r = Math.floor((y - oy) / s); return c >= 0 && r >= 0 && c < W && r < H ? { c, r } : null; };
-    const petAt = (c, r) => g.pets.find(p => p.c === c && p.r === r) || null;
+    // a point on the screen as the place of a pet standing with its middle there
+    const cellAt = (x, y) => { const c = (x - ox) / s - .5, r = (y - oy) / s - .5; return c >= -.5 && r >= -.5 && c < W - .5 && r < H - .5 ? { c, r } : null; };
+    const settle = (k, q) => (q && TP.nearSpot(g, q.c, q.r)) || q; // slides to the closest free spot
+    const petAt = (c, r, reach = .55) => { let best = null, near = reach; for (const p of g.pets) { const d = Math.hypot(p.c - c, p.r - r); if (d < near) { near = d; best = p; } } return best; };
     function badReason(k, c, r) {
-      if (!TP.freeCell(g, c, r)) {
-        if (petAt(c, r)) return 'taken';
-        return g.props.some(p => p.c === c && p.r === r) || !g.blocked.has(c + ',' + r) ? 'spot' : 'path';
-      }
+      const why = TP.spotTrouble(g, c, r); if (why) return why;
       if (TP.isHero(k) && g.pets.some(p => TP.isHero(p.k))) return 'hero';
       return 'coins';
     }
@@ -114,6 +113,7 @@
     function tryPlace(cell) {
       const k = placing;
       if (g.over) return;
+      cell = settle(k, cell);
       if (TP.canPlace(g, k, cell.c, cell.r)) {
         placing = null; hover = null; // cleared first, so the app may select again inside onPlace
         if (api.onPlace) api.onPlace(k, cell.c, cell.r);
@@ -123,7 +123,7 @@
       }
     }
     function act(cell) { // a tap or Enter on a cell
-      const p = petAt(cell.c, cell.r);
+      const p = petAt(cell.c, cell.r, placing ? .3 : .55);
       if (p) { placing = null; if (selected === p) { if (api.onPick) api.onPick(p); } else pick(p); }
       else if (placing) tryPlace(cell);
       else pick(null);
@@ -189,7 +189,7 @@
       if (!g || e.altKey || e.ctrlKey || e.metaKey) return;
       const d = DIRS[e.key];
       if (d) {
-        if (cur.on) { cur.c = clamp(cur.c + d[0], 0, W - 1); cur.r = clamp(cur.r + d[1], 0, H - 1); }
+        if (cur.on) { const q = e.shiftKey ? .1 : .5; cur.c = clamp(Math.round((cur.c + d[0] * q) * 10) / 10, 0, W - 1); cur.r = clamp(Math.round((cur.r + d[1] * q) * 10) / 10, 0, H - 1); }
         cur.on = true; hover = null; e.preventDefault();
       } else if (e.key === 'Enter') {
         e.preventDefault();
@@ -480,19 +480,21 @@
       ctx.globalAlpha = .55; ctx.strokeStyle = INK; ctx.lineWidth = s * .115; ctx.stroke();
       ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = s * .07; ctx.stroke();
     }
-    function cellBox(c, r, col, fillA) {
-      ctx.beginPath(); roundPath(ctx, (c + .05) * s, (r + .05) * s, s * .9, s * .9, s * .22);
+    function foot(c, r, col, fillA) { // the round footprint under a pet
+      ctx.beginPath(); ctx.arc((c + .5) * s, (r + .5) * s, TP.FOOT * s, 0, TAU);
       ctx.fillStyle = col; ctx.globalAlpha = fillA; ctx.fill(); ctx.globalAlpha = 1;
       ctx.strokeStyle = INK; ctx.lineWidth = s * .1; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = s * .055; ctx.stroke();
     }
+    // while placing: everything a footprint may not touch, in one quiet red
     function drawFree() {
-      if (freeFor !== g || freeCount !== g.pets.length || !freePath) {
-        freeFor = g; freeCount = g.pets.length; freePath = new Path2D();
-        for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (TP.freeCell(g, c, r)) roundPath(freePath, (c + .09) * s, (r + .09) * s, s * .82, s * .82, s * .2);
+      if (!busy || freeFor !== g || freeCount !== g.pets.length || busyS !== s) {
+        freeFor = g; freeCount = g.pets.length; busyS = s; busy = busy || document.createElement('canvas'); busy.width = Math.ceil(W * s * dpr); busy.height = Math.ceil(H * s * dpr);
+        const c = busy.getContext('2d'); c.scale(s * dpr, s * dpr); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = c.fillStyle = TOMATO; c.lineWidth = TP.ROADHALF * 2;
+        for (const P of g.paths) { c.beginPath(); P.pts.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.stroke(); }
+        const dot = (p, r) => { c.beginPath(); c.arc(p.c + .5, p.r + .5, r, 0, TAU); c.fill(); };
+        for (const p of g.props) dot(p, TP.PROPR); for (const p of g.pets) dot(p, TP.FOOT);
       }
-      ctx.globalAlpha = .32 + (mq.matches ? 0 : Math.sin(T * 4) * .07); ctx.fillStyle = '#ffffff'; ctx.fill(freePath);
-      ctx.globalAlpha = .6; ctx.strokeStyle = CORAL; ctx.lineWidth = Math.max(1, s * .035); ctx.stroke(freePath);
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = .3 + (mq.matches ? 0 : Math.sin(T * 4) * .05); ctx.drawImage(busy, 0, 0, W * s, H * s); ctx.globalAlpha = 1;
     }
     function drawPetAt(p, dt) {
       const x = (p.c + .5) * s, y = (p.r + .5) * s, a = anims.get(p.id);
@@ -603,19 +605,20 @@
         drawFree();
         if (press && (press.moved || !press.tray)) {
           press.lift += (liftOf(press) - press.lift) * (mq.matches ? 1 : Math.min(1, dt * 22));
-          cell = spot(press); gx = press.x - ox; gy = press.y - press.lift - oy; ghost = true;
-        } else if (hover && !press) { cell = cellAt(hover.x, hover.y); ghost = !!cell; if (cell) { gx = (cell.c + .5) * s; gy = (cell.r + .5) * s; } }
-        else if (cur.on) { cell = cur; ghost = true; gx = (cur.c + .5) * s; gy = (cur.r + .5) * s; }
+          cell = settle(placing, spot(press)); gx = press.x - ox; gy = press.y - press.lift - oy; ghost = true;
+        } else if (hover && !press) { cell = settle(placing, cellAt(hover.x, hover.y)); ghost = !!cell; }
+        else if (cur.on) { cell = settle(placing, cur); ghost = true; }
+        if (cell) { gx = (cell.c + .5) * s; gy = (cell.r + .5) * s; }
         if (cell) {
           ok = TP.canPlace(g, placing, cell.c, cell.r);
           ring((cell.c + .5) * s, (cell.r + .5) * s, TP.stats(placing, null, g.tricks).range || 0, ok);
-          cellBox(cell.c, cell.r, ok ? BUTTER : TOMATO, .5);
+          foot(cell.c, cell.r, ok ? BUTTER : TOMATO, .6);
         }
       }
       if (selected) {
         const x = (selected.c + .5) * s, y = (selected.r + .5) * s;
         ring(x, y, selected.st.range || 0, true);
-        cellBox(selected.c, selected.r, BUTTER, .4);
+        foot(selected.c, selected.r, BUTTER, .5);
       }
       if (g.clouds.length) drawClouds();
 
@@ -649,7 +652,7 @@
       for (const f of g.foes) if (f.hp < f.max && f.hp > 0) drawBar(f);
       if (washT > 0) { washT -= dt; ctx.globalAlpha = Math.max(0, washA * washT / washLen); ctx.fillStyle = washCol; ctx.fillRect(0, 0, W * s, H * s); ctx.globalAlpha = 1; }
       drawTexts(dt);
-      if (cur.on && !placing) cellBox(cur.c, cur.r, '#ffffff', .15);
+      if (cur.on && !placing) foot(cur.c, cur.r, '#ffffff', .15);
       ctx.restore();
 
       drawFrame();

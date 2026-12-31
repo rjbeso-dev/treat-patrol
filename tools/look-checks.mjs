@@ -16,7 +16,7 @@ export function CHECKS(add, SIZES, SAVES, sleep) {
     t.ok(await t.js(`const L=[...document.querySelectorAll('.spendline')].map(e=>e.getBoundingClientRect());return [...document.querySelectorAll('.trick')].filter(e=>{const g=document.createRange();g.selectNodeContents(e.querySelector('b'));const r=g.getBoundingClientRect();return L.some(q=>q.left<r.right&&q.right>r.left&&q.top<r.bottom-3&&q.bottom>r.top)}).map(e=>e.textContent).join()`) === '', 'lock notes clear of names'); await t.shot('tricks-home');
     await t.reload(); t.ok(await t.js(`return ${st}.tricks.length`) === 7, 'kept after a reload');
     await t.tap('.menu button', 'Skills'); await t.tap('.pts'); await t.shot('points'); await t.tap('dialog button', 'Take all'); t.ok(await free() === n0 && await t.js(`return ${st}.tricks.length`) === 0, 'all points come back');
-    await t.tap('.sk button', 'Pet paths'); await sleep(200); await t.fits(); await t.shot('paths');
+    await t.tap('.sk button', 'Pet paths'); await sleep(200); t.ok(await t.js(`const a=document.querySelector('.about h2').getBoundingClientRect(),w=[...document.querySelectorAll('.way')].map(e=>e.getBoundingClientRect()).filter(r=>r.width);return w.every(r=>a.right<=r.left+1||a.left>=r.right||a.bottom<=r.top+1||a.top>=r.bottom)`), 'name clear of the paths'); await t.fits(); await t.shot('paths');
   });
   add('alltricks', [[390, 844], [1440, 900]], SAVES.full, async t => {
     await t.tap('.menu button', 'Skills');
@@ -45,3 +45,30 @@ export function CHECKS(add, SIZES, SAVES, sleep) {
   add('prep', SIZES, SAVES.mid, async t => { await t.js(`TP.app.go('map')`); await t.js(`document.querySelector('.stop.now').click()`); await sleep(300); await t.fits(); await t.shot(); });
 }
 const TPD = { coins: 190, lives: 20 };
+export function MORE(add, SIZES, SAVES, sleep) {
+  const st = 'TP.app.state', start = (l, t) => `${st}.tree=Object.fromEntries(Object.keys(TP.SKILLS).map(k=>[k,[5,5]]));${st}.team=${JSON.stringify(t)};${st}.hero='captain';TP.app.startLevel(${l},0);TP.app.game.coins=99999;`;
+  add('free', [[375, 667], [390, 844], [844, 390], [1440, 900]], SAVES.full, async t => {
+    await t.js(start(0, ['mochi', 'pixel', 'salem', 'duke', 'nori'])); await sleep(400);
+    // drop pets by pointer, off the old grid
+    const drop = (x, y, k, type) => t.js(`const B=TP.app.board,g=TP.app.game,cv=document.querySelector('canvas[role=application]'),n=g.pets.length;B.select('${k}');const p=B.point(${x},${y}),o={bubbles:true,pointerId:7,pointerType:'${type || 'mouse'}',button:0,clientX:p.x,clientY:p.y};cv.dispatchEvent(new PointerEvent('pointerdown',o));window.dispatchEvent(new PointerEvent('pointerup',o));await new Promise(r=>setTimeout(r,60));const q=g.pets[g.pets.length-1];return [g.pets.length-n,q&&q.c,q&&q.r]`);
+    const free = await t.js(`const g=TP.app.game,o=[];for(let r=0;r<10;r+=.37)for(let c=0;c<8;c+=.37)if(TP.freeCell(g,c,r)&&o.every(q=>Math.hypot(q[0]-c,q[1]-r)>1.2))o.push([+c.toFixed(2),+r.toFixed(2)]);return o.slice(0,40)`);
+    t.ok(free.length > 10, 'plenty of free spots: ' + free.length);
+    let n = 0, near = 0; for (const [i, q] of free.slice(0, 9).entries()) { const r = await drop(q[0], q[1], ['mochi', 'pixel', 'salem', 'duke', 'nori'][i % 5], i % 2 ? 'touch' : 'mouse'); n += r[0]; if (Math.hypot(r[1] - q[0], r[2] - q[1]) < .03) near++; }
+    t.ok(n === 9 && near === 9, `nine pets stand right where they were dropped: ${n} ${near}`);
+    t.ok(await t.js(`return TP.app.game.pets.some(p=>p.c%1!==0&&p.r%1!==0)`), 'not on tiles');
+    const road = await t.js(`const P=TP.app.game.paths[0],i=Math.floor(P.pts.length/2);return [(P.pts[i][0]+P.pts[i-1][0])/2-.5,(P.pts[i][1]+P.pts[i-1][1])/2-.5]`); const bad = await drop(road[0], road[1], 'mochi'); t.ok(bad[0] === 0, 'nobody stands on the road');
+    await t.js(`TP.app.board.select('salem')`); await sleep(150); await t.shot('free-placing'); await t.js(`TP.app.board.select(null)`);
+    await t.js(`const g=TP.app.game;g.pets.forEach((p,i)=>{for(let j=0;j<5;j++)TP.upgrade(g,p,i%2)})`); t.ok(await t.js(`return TP.app.game.pets.every(p=>Math.max(...p.up)===5)`), 'five upgrades work');
+    await sleep(500); await t.shot('free-legends');
+    const p1 = await t.js(`const g=TP.app.game,p=g.pets[1],B=TP.app.board,q=B.point(p.c,p.r),cv=document.querySelector('canvas[role=application]'),o={bubbles:true,pointerId:8,pointerType:'mouse',button:0,clientX:q.x+6,clientY:q.y+5};cv.dispatchEvent(new PointerEvent('pointerdown',o));window.dispatchEvent(new PointerEvent('pointerup',o));await new Promise(r=>setTimeout(r,200));return B.selected===p&&document.querySelectorAll('.up .lane:first-child .pips i, .up .pips').length`); t.ok(p1 > 0, 'a tap picks the pet'); await t.fits(); await t.shot('free-panel');
+    const was = await t.js(`dispatchEvent(new Event('pagehide'));return JSON.stringify(TP.app.game.pets.map(p=>[p.k,p.c,p.r,p.up]))`); await t.reload(); await t.tap('.menu button', 'Continue'); await sleep(300); t.ok(await t.js(`return JSON.stringify(TP.app.game.pets.map(p=>[p.k,p.c,p.r,p.up]))`) === was, 'spots and upgrades are saved');
+  });
+  add('oldrun', [[390, 844]], { ...SAVES.full, run: { level: 0, diff: 1, team: ['mochi', 'pixel'], hero: 'captain', data: { v: 2, coins: 50, lives: 20, wave: 2, t: 10, ab: 0, pets: null } } }, async t => {
+    // a run saved when pets still sat on whole tiles
+    const n = await t.js(`const g=TP.newGame({level:0,diff:1,team:['mochi','pixel'],hero:'captain'});const c=[];for(let r=0;r<11;r++)for(let q=0;q<9;q++)if(TP.freeCell(g,q,r))c.push({k:'mochi',c:q,r,up:[4,0],spent:500});const p=c.slice(0,30);localStorage.setItem('__KEY__',JSON.stringify({...JSON.parse(localStorage.getItem('__KEY__')),run:{level:0,diff:1,team:['mochi','pixel'],hero:'captain',data:{v:2,coins:50,lives:20,wave:2,t:10,ab:0,pets:p}}}));return p.length`.replaceAll('__KEY__', t.KEY));
+    await t.reload(); await t.tap('.menu button', 'Continue'); await sleep(300); t.ok(await t.js(`return TP.app.game.pets.length`) === n, 'an old run keeps all its pets: ' + n);
+  });
+  add('legends', [[1440, 1500]], SAVES.full, async t => {
+    await t.js(`document.body.innerHTML='';document.body.style.cssText='background:#fdf3e3;overflow:auto;height:auto';const w=document.createElement('div');w.style.cssText='display:grid;grid-template-columns:repeat(8,170px);gap:8px;padding:12px;font:800 13px sans-serif;text-align:center';document.body.append(w);for(const k in TP.SKILLS)for(const p of [0,1]){const d=document.createElement('div');const c=document.createElement('canvas');c.width=c.height=170;const x=c.getContext('2d');TP.drawPet(x,k,85,96,112,{t:1.1,still:false,atk:0,lv:4,v:k+'|'+p+'|5'});d.append(c,TP.SKILLS[k][p].t[4].n);w.append(d)}`); await sleep(200); await t.shot(); t.ok(true, '');
+  });
+}

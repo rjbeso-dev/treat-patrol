@@ -102,8 +102,32 @@
       { n: 'Star shower', t: [U('Clear night', 'Calls 30% faster', { rate: 1.3 }), U('Stardust', 'Meteors burst wider', { splash: .3, dmg: 1.2 }), U('Shooting stars', 'Three meteors at once', { multi: 2 }), U('Star rain', 'Hits every kind of foe, much faster', { rate: 1.6, dmg: 1.3, any: 1 })] },
     ],
   };
-  const COIN = [.6, .95, 2.1, 4.8], XP = [0, 120, 360, 900];
-  TP.TIERS = 4;
+  // the fifth upgrade: the last one of a path, very expensive and very strong
+  const LAST = {
+    mochi: [U('Yarn planet', 'A yarn ball as big as the sun', { dmg: 3.6, splash: .6, stun: .4 }), U('Legend of the hunt', 'Three arrows at once, never misses a foe', { multi: 2, dmg: 1.8, range: .8 })],
+    biscuit: [U('Voice of legends', 'A bark heard in every garden', { dmg: 3.4, range: .6, stun: .7 }), U('Top dog', 'Barks nonstop and hits every kind of foe', { rate: 2, dmg: 1.9, any: 1 })],
+    pixel: [U('Ice age', 'Everything in reach freezes over', { dmg: 3.4, splash: .6, stun: 1.1, slow: .75 }), U('Avalanche cannon', 'Fires a wall of icicles', { multi: 2, dmg: 1.7, rate: 1.3 })],
+    duke: [U('King of bones', 'One bone flattens a whole parade', { dmg: 3.6, splash: .7, stun: .9 }), U('Bone air force', 'Four bones at once, hits every kind of foe', { multi: 2, dmg: 1.7, any: 1 })],
+    salem: [U('Total eclipse', 'Bosses melt in one long beam', { dmg: 2.8, big: 1.8, range: 1.5 }), U('Mirror palace', 'Seven beams dance over every foe', { multi: 3, dmg: 1.7, any: 1 })],
+    pepper: [U('Water dragon', 'A roaring jet nothing can stand up to', { dmg: 3.2, splash: .5, any: 1 }), U('Fire chief', 'Five hoses, all of them soaking', { multi: 2, dmg: 1.9, range: .5, slow: .5 })],
+    goldie: [U('Golden mountain', '45 more coins each time', { coin: 45 }), U('Friend of everyone', '170 more coins and 2 hearts after every wave', { bonus: 170, life: 2 })],
+    latte: [U('Queen of dreams', 'Friends hit twice as hard and much faster', { buff: .5, haste: .5, range: .5 }), U('Midnight coffee', 'Friends see everything and never slow down', { buff: .45, haste: .5, range: .7 })],
+    nori: [U('Thunder god', 'Lightning that finds the whole crowd', { chain: 8, dmg: 2.6 }), U('Power station', 'Zaps every kind of foe and stuns for longer', { dmg: 2.4, rate: 1.4, stun: .7, any: 1 })],
+    duchess: [U('Empress of stink', 'A royal cloud over half the road', { dmg: 3.2, cloudR: .7, any: 1 }), U('Grand ball', 'Four clouds at once, and nobody leaves', { multi: 2, dmg: 1.8, slow: .65 })],
+    storm: [U('Winter king', 'A howl that stops the whole road', { dmg: 3.2, range: .7, stun: 1.8 }), U('Leader of the pack', 'Howls twice as fast, hits every kind of foe', { rate: 2, dmg: 1.8, any: 1 })],
+    mango: [U('World tree', 'A trunk that rolls over everything', { dmg: 3.6, any: 1 }), U('Boomerang master', 'Eight boomerangs in the air', { multi: 4, dmg: 1.6, rate: 1.2 })],
+    maple: [U('Meteor bowl', 'A burning ball that clears the lane', { dmg: 3.4, roll: 3, stun: .9 }), U('Champion of the park', 'Three balls at once, hits every kind of foe', { multi: 2, dmg: 1.6, any: 1 })],
+    cleo: [U('Sun queen', 'A ray as bright as the sun itself', { dmg: 3.2, range: 1 }), U('Riddle of the ages', 'Four suns that freeze foes in place', { multi: 2, dmg: 1.7, stun: .9, any: 1 })],
+    clover: [U('Toy king', 'One squeak and the road is empty', { dmg: 3.2, splash: .7, stun: .6 }), U('Queen of the meadow', 'A whole flock, on every kind of foe', { traps: 5, rate: 1.7, dmg: 1.8, any: 1 })],
+    toffee: [U('Heart of the volcano', 'Melts every kind of foe', { dmg: 3.2, cloudR: .6, any: 1 }), U('Candy kingdom', 'Four puddles, nearly impossible to cross', { multi: 2, dmg: 1.8, slow: .75 })],
+    tinker: [U('Center court legend', 'Three huge fireballs with every serve', { multi: 1, dmg: 2.6, splash: .5 }), U('Machine of the future', 'So fast you only see a blur', { rate: 2.2, dmg: 1.7, any: 1 })],
+    pearl: [U('Ruler of the tides', 'A wave that washes the road clean', { dmg: 3.2, knock: .7, any: 1 }), U('Deep sea legend', 'Four waves, one after another', { multi: 2, dmg: 1.7, range: .8 })],
+    cinder: [U('Supernova', 'The biggest bang anyone has seen', { dmg: 3.4, splash: .7, stun: .9 }), U('New year forever', 'Five rockets at once, all night long', { multi: 3, dmg: 1.6, rate: 1.2 })],
+    nova: [U('End of the dinosaurs', 'A comet that no boss walks away from', { dmg: 2.8, big: 1.8, splash: .5 }), U('Galaxy', 'Six meteors with every wish', { multi: 3, dmg: 1.7, rate: 1.2 })],
+  };
+  for (const k in LAST) LAST[k].forEach((u, p) => TP.SKILLS[k][p].t.push(u));
+  const COIN = [.6, .95, 2.1, 4.8, 9], XP = [0, 120, 360, 900, 2000];
+  TP.TIERS = 5;
   TP.skillCoins = (k, path, i) => Math.round(TP.PETS[k].cost * COIN[i] * TP.SKILLS[k][path].t[i].x / 5) * 5; // paid during a level
   TP.skillXP = i => XP[i];                                          // paid once, with the pet's own xp
   // xp for clearing wave w (0 based), shared by the pets on the board by how many coins went into them
@@ -115,7 +139,7 @@
     return out;
   };
   // the first upgrade picks the path for good. Pets from older saves that hold both keep growing the taller one
-  TP.tierOpen = (up, path) => up[path] < 4 && (!up[1 - path] || up[path] > up[1 - path] || (up[path] === up[1 - path] && path === 0));
+  TP.tierOpen = (up, path) => up[path] < TP.TIERS && (!up[1 - path] || up[path] > up[1 - path] || (up[path] === up[1 - path] && path === 0));
   /* Heroes start every level at level 1 and grow to 10 with the xp of beaten foes. All foes of a level together are worth TP.HEROMAX xp.
      Skills come at 1, 3, 5, 7 and 10: a power, a buff, a second power, another buff, and the final form.
      to = who a buff helps: sp (cat or dog), g (group) or all. e = dmg, rate, range (added), see, hits. pic = the face shown for it.

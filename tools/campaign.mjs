@@ -27,8 +27,8 @@ for (let l = 0; l < upto; l++) {
   log.push(won ? n : 'X');
   for (const s of TP.SLOTS) if (s.at === l + 1) { const left = TP.GROUPS[s.g].pets.filter(k => !have.includes(k)); have.push(seed ? left[Math.floor(rnd() * left.length)] : left.sort((a, b) => TP.PETS[a].u - TP.PETS[b].u)[0]); }
 }
-function learn() { for (const k of have) for (;;) { const t = tree[k], p = t[0] >= t[1] && t[0] < 4 ? 0 : 1; if (t[p] > 3 || xp[k] < TP.skillXP(t[p])) break; xp[k] -= TP.skillXP(t[p]); t[p]++; } }
+function learn() { for (const k of have) for (;;) { const t = tree[k], p = t[0] >= t[1] && t[0] < TP.TIERS ? 0 : 1; if (t[p] >= TP.TIERS || xp[k] < TP.skillXP(t[p])) break; xp[k] -= TP.skillXP(t[p]); t[p]++; } }
 if (process.env.SNAP) (await import('node:fs')).writeFileSync(process.env.SNAP, JSON.stringify(snaps));
-if (main) console.log(`diff ${diff} seed ${seed}: tries ${log.join(' ')} | treats ${treats} | full paths ${Object.values(tree).flat().filter(x => x > 3).length} | ${have.slice(2).join(' ')}`);
+if (main) console.log(`diff ${diff} seed ${seed}: tries ${log.join(' ')} | treats ${treats} | full paths ${Object.values(tree).flat().filter(x => x >= TP.TIERS).length} | ${have.slice(2).join(' ')}`);
 if (main) { const by = (a, f) => Array.from({ length: Math.ceil(a.length / 10) }, (_, i) => f(a.slice(i * 10, i * 10 + 10))).join(' '); // per ten levels
   console.log(`  hearts lost % ${by(lost, q => Math.round(q.reduce((n, x) => n + x, 0) / q.length * 100))} | needed a retry ${by(log, q => q.filter(x => x !== 1).length)} | stuck ${log.map((x, i) => (x === 'X' ? i + 1 : 0)).filter(Boolean).join(',') || 'none'}`); }

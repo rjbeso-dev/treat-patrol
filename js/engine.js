@@ -6,7 +6,7 @@
   // ---- tuning ----
   const K = {
     hpWave: .09, hpWave2: .006,            // foe hp growth
-    lvl: [4.85,4.77,1.18,3.07,2.02,2.03,0.97,1.09,1.41,0.82,0.77,0.78,3.58,3.33,5.01,2.03,1.8,1.65,1.86,3.51,0.67,0.78,0.57,3.5,10.64,3.97,2.68,1.99,0.74,5.18,3.03,1.22,1.99,1.1,17.49,2.69,4.15,0.9,3.32,2.21,4.67,3.34,3.42,1.56,2.61,3,10.19,10.8,8.78,7.06,2.32,3.9,3.6,3.8,4.65,2.43,8.52,11.73,4.27,11.68,4.59,2.95,4.2,3.76,7.74,2.49,1.99,9.49,7.93,6.47,4.11,2.42,2,5.05,5.14,2.34,3.19,1.64,6.86,19.06,5.39,3.13,6.72,1.41,8.6,6.03,7.55,2.14,1.88,23.92,8.05,5.12,18.46,14.79,2.58,6.86,2.38,7.99,4.88,2.66],            // per level hp trim, from --fit
+    lvl: [4.61,4.28,1.28,2.79,2.22,1.94,0.96,1.09,1.44,0.85,0.66,0.89,3.24,2.88,4.43,1.73,1.57,1.44,1.49,2.31,0.76,0.65,0.44,2.31,10,5.56,2.55,2.78,0.99,6.25,3.2,2.06,2.87,1.04,20.32,2.42,6.34,1.03,5.24,4.02,5.83,5.22,3.77,2.52,2.2,3.4,13.58,10.16,9.48,7.78,3.43,6,3.46,5.69,4.93,2.12,8.77,10.87,3.56,15.22,7.54,4.56,9.33,3.85,12.38,2.42,2.25,11.74,8.31,6.92,6.26,3.44,2.69,4.44,4.93,2.22,3.39,1.55,5.49,10.08,4.84,4.08,6.62,1.15,6.73,9.84,9.47,4.08,0.7,29.31,10.71,4.56,20.08,27.05,2.62,7.17,3.32,5.77,4.33,2.45],            // per level hp trim, from --fit
     bud0: 13, budLevel: .55, budWave: 2.5, budWaveLevel: .037, // wave budget: how big the crowds are
     coin: .62,                                            // share of a foe's coins, as there are many of them
     bonus0: 18, bonusWave: 3,                             // wave end coins
@@ -179,12 +179,11 @@
   TP.newGame = o => {
     const s = o.run, level = s ? s.level : o.level, diff = s ? s.diff : o.diff, D = TP.DIFF[diff];
     const blocked = buildBlocked(level), props = buildProps(level, blocked);
-    for (const p of props) blocked.add(key(p.c, p.r));
     const T = o.tricks || [], hearts = D.lives + TP.trickSum(T, 'lives');
     const g = {
       tricks: T, dust: 0, guard: 0,
       level, diff, team: (s ? s.team : o.team).slice(), hero: s ? s.hero : o.hero,
-      paths: buildPaths(level), blocked, props,
+      paths: buildPaths(level), props,
       coins: D.coins + TP.trickSum(T, 'coins'), lives: hearts, maxLives: hearts, wave: 0, waves: TP.LEVELS[level].waves,
       active: false, over: 0, t: 0, foes: [], pets: [], shots: [], clouds: [],
       ab: TP.trickMax(T, 'awake') ? 0 : K.abStart, ab2: 0, hxp: TP.HEROLV.xp[Math.max(1, TP.trickMax(T, 'lead')) - 1], worth: 0, rage: 0, fx: [], next: K.first + TP.trickSum(T, 'first'), auto: !!o.auto,
@@ -198,7 +197,7 @@
       g.hxp = s.hxp === undefined ? (s.pets.some(p => TP.isHero(p.k)) ? was / g.worth * TP.HEROMAX : 0) : s.hxp; // saves from before heroes had xp
       g.pets = s.pets.map(p => makePet(p));
       // maps can change between versions: whoever would sit on a road now is paid back in full
-      g.pets = g.pets.filter(p => { if (!blocked.has(key(p.c, p.r))) return true; g.coins += p.spent; return false; }); if (g.wave) g.next = K.rest + 4;
+      g.pets = g.pets.filter(p => { if (toRoad(g, p.c + .5, p.r + .5) >= .6 && !g.props.some(q => Math.hypot(q.c - p.c, q.r - p.r) < .5)) return true; g.coins += p.spent; return false; }); if (g.wave) g.next = K.rest + 4;
       refresh(g);
     }
     return g;
@@ -217,13 +216,13 @@
 
   function fx(g, e) { if (g.fx.length >= 200) g.fx.shift(); g.fx.push(e); }
 
-  // cached stats and purrs; only the best purr of each sort counts. lv 1..3 is just how grown up the pet looks
+  // cached stats and purrs; only the best purr of each sort counts. lv 1..4 is just how grown up the pet looks
   function refresh(g) {
     for (const p of g.pets) {
       if (TP.isHero(p.k)) { p.hl = TP.heroLevel(g.hxp); p.up = [p.hl - 1]; }
       p.st = TP.stats(p.k, p.up, g.tricks); p.mul = 1; p.haste = 1; p.buffed = p.fan = false;
       p.v = TP.lookOf ? TP.lookOf(p.k, p.up) : ''; // what it wears and throws, only used for drawing
-      p.lv = TP.isHero(p.k) ? (p.hl > 6 ? 3 : p.hl > 3 ? 2 : 1) : Math.max(...p.up) > 2 ? 3 : p.up[0] + p.up[1] ? 2 : 1;
+      p.lv = TP.isHero(p.k) ? (p.hl > 6 ? 3 : p.hl > 3 ? 2 : 1) : Math.max(...p.up) > 4 ? 4 : Math.max(...p.up) > 2 ? 3 : p.up[0] + p.up[1] ? 2 : 1;
     }
     for (const a of g.pets) {
       if (TP.def(a.k).kind !== 'aura') continue;
@@ -242,7 +241,36 @@
     }
   }
 
-  TP.freeCell = (g, c, r) => c >= 0 && r >= 0 && c < TP.W && r < TP.H && !g.blocked.has(key(c, r)) && !g.pets.some(p => p.c === c && p.r === r);
+  /* Pets stand anywhere, not on tiles. c and r may be fractions, the middle of a pet is c + .5, r + .5.
+     Everyone has a round footprint. It may not touch the road, a prop or another footprint, and stays on the board. */
+  TP.FOOT = .36; TP.ROADHALF = .44; TP.PROPR = .4;
+  function toRoad(g, x, y) { // how far a point is from the middle of the nearest road
+    let best = 99;
+    for (const P of g.paths) for (let i = 1; i < P.pts.length; i++) {
+      const a = P.pts[i - 1], b = P.pts[i], dx = b[0] - a[0], dy = b[1] - a[1], u = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+      best = Math.min(best, Math.hypot(x - a[0] - dx * u, y - a[1] - dy * u));
+    }
+    return best;
+  }
+  // why nobody can stand here: 'edge', 'path', 'prop' or 'taken'. Empty when the spot is free
+  TP.spotTrouble = (g, c, r) => {
+    const x = c + .5, y = r + .5, F = TP.FOOT, e = .001;
+    if (!(x >= .42 - e && y >= .48 - e && x <= TP.W - .42 + e && y <= TP.H - .42 + e)) return 'edge'; // heads stay clear of the frame
+    if (g.pets.some(p => Math.hypot(p.c - c, p.r - r) < 2 * F - e)) return 'taken';
+    if (g.props.some(p => Math.hypot(p.c - c, p.r - r) < F + TP.PROPR - e)) return 'prop';
+    return toRoad(g, x, y) < F + TP.ROADHALF - e ? 'path' : '';
+  };
+  TP.freeCell = (g, c, r) => !TP.spotTrouble(g, c, r);
+  // the free spot closest to where the player points, or null when there is none close by
+  TP.nearSpot = (g, c, r, reach = .55) => {
+    c = Math.round(c * 100) / 100; r = Math.round(r * 100) / 100;
+    if (TP.freeCell(g, c, r)) return { c, r };
+    for (let d = .05; d <= reach; d += .05) for (let i = 0; i < 24; i++) {
+      const a = i * Math.PI / 12, q = { c: Math.round((c + Math.cos(a) * d) * 100) / 100, r: Math.round((r + Math.sin(a) * d) * 100) / 100 };
+      if (TP.freeCell(g, q.c, q.r)) return q;
+    }
+    return null;
+  };
   TP.canPlace = (g, k, c, r) => {
     const d = TP.def(k);
     if (!d || g.over || g.coins < TP.petCost(g, k) || !TP.freeCell(g, c, r)) return false;

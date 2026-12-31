@@ -1,5 +1,5 @@
 // Treat Patrol: what a pet wears, holds and throws on each upgrade path. Load after pets.js.
-// Tier 1 changes the weapon, 2 adds headgear, 3 adds a cape or pack and a stronger shot, 4 is the final form with a glow.
+// Tier 1 changes the weapon, 2 adds headgear, 3 adds a cape or pack and a stronger shot, 4 glows, 5 is the legend: bigger, crowned, with its own shots circling it.
 // Everything is drawn in pet units (100 = one cell) with the pens from pets.js.
 (function () {
   const TP = window.TP, { blob, oval, ovalD, line, fill, tube, starD, at, both, bolt, K } = TP.petPens;
@@ -236,20 +236,54 @@
 
   /* ---------- lookups. A look is written "pet|path|tier"; an empty one means the plain pet ---------- */
   TP.lookOf = (k, up) => { if (TP.isHero(k)) return TP.heroForm(k, up[0] + 1); if (!X[k] || !up || !(up[0] || up[1])) return ''; const p = up[1] > up[0] ? 1 : 0; return k + '|' + p + '|' + up[p]; };
-  const SIZE = [0, .92, 1.050, 1.200, 1.360], memo = new Map(), pick = (q, t) => (typeof q === 'function' ? q(t) : q);
+  const LEGEND = {
+    mochi: ['#ff5d8a', '#ffe27a'],
+    biscuit: ['#ffb52e', '#7fe08a'],
+    pixel: ['#bfeeff', '#7fd0ff'],
+    duke: ['#ffe9b0', '#9fe07a'],
+    salem: ['#ff8a3d', '#ff9ee8'],
+    pepper: ['#4fc4f5', '#ff6a55'],
+    goldie: ['#ffd34f', '#ff9db8'],
+    latte: ['#b79bff', '#5fe8e0'],
+    nori: ['#fff07a', '#8fb4ff'],
+    duchess: ['#c58bff', '#ff9ed0'],
+    storm: ['#d8f4ff', '#ffb27a'],
+    mango: ['#9fd86a', '#ffcf4a'],
+    maple: ['#ff7a33', '#7fe0d0'],
+    cleo: ['#ffc93d', '#b48cff'],
+    clover: ['#ff7f98', '#c9f0a0'],
+    toffee: ['#ff6a3a', '#ffa9dc'],
+    tinker: ['#ff9a4a', '#8ff0c0'],
+    pearl: ['#5fa8ff', '#6fe8e0'],
+    cinder: ['#ff8f3a', '#ff8fd8'],
+    nova: ['#8fb0ff', '#d0a5ff'],
+  };
+  const SIZE = [0, .92, 1.050, 1.200, 1.360, 1.480], memo = new Map(), pick = (q, t) => (typeof q === 'function' ? q(t) : q);
   TP.look = v => {
     if (!v) return null;
     let o = memo.get(v);
     if (o !== undefined) return o;
     const [k, p, n] = v.split('|'), L = X[k] && X[k][p], t = +n;
     if (!L || !(t > 0)) { memo.set(v, null); return null; }
-    const w = pick(L.w, t), s = pick(L.s || L.w, t), col = t > 3 ? L.c4 : L.c;
-    o = { v, t, col, move: L.m, float: t > 1 ? L.fl : null, fx: L.f, rain: L.rain, item: s, spin: (t > 3 && L.sp4) || L.sp || 0, puddle: t > 3 ? L.a4 : L.a, beam: (L.bw || 1) * (.8 + t * .2), chain: (L.cw || 1) * (.8 + t * .2), size: [0, 1.050, 1.150, 1.300, 1.500][t],
+    const w = pick(L.w, t), s = pick(L.s || L.w, t), col = t > 4 && LEGEND[k] ? LEGEND[k][p] : t > 3 ? L.c4 : L.c;
+    o = { v, t, col, move: L.m, float: t > 1 ? L.fl : null, fx: L.f, rain: L.rain, item: s, spin: (t > 3 && L.sp4) || L.sp || 0, puddle: t > 3 ? L.a4 : L.a, beam: (L.bw || 1) * (.8 + t * .2), chain: (L.cw || 1) * (.8 + t * .2), size: [0, 1.050, 1.150, 1.300, 1.500, 1.800][t],
       cast: { prop: () => at(L.m === 'recoil' || L.m === 'pull' || L.m === 'jitter' ? 32 : 30, t > 2 && L.m !== 'recoil' ? 21 : 26, L.r || 0, SIZE[t], () => I[w](t)), stick: 0 } };
     if (t > 1) o.cast.hat = () => L.h(t);
     if (t > 2) o.cast.back = () => L.b(t);
     memo.set(v, o);
     return o;
+  };
+  // the legend around a pet with all five upgrades: rays, its own shots circling it, and a crown. front = the half that passes before the pet
+  TP.drawLegend = (ctx, L, t, front) => {
+    if (!front) {
+      ctx.save(); ctx.translate(0, -2); ctx.rotate(-t * .25); ctx.globalAlpha *= .55; ctx.fillStyle = L.col; ctx.beginPath();
+      for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a - .13) * 66, Math.sin(a - .13) * 66); ctx.lineTo(Math.cos(a + .13) * 66, Math.sin(a + .13) * 66); } ctx.fill(); ctx.restore();
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = t * 1.5 + i * Math.PI * 2 / 3, z = Math.sin(a); if (z > 0 !== front) continue;
+      TP.drawLookShot(ctx, L, Math.cos(a) * 56, 6 + z * 17, 34 + z * 5, -.5, t);
+    }
+    if (front) { ctx.save(); ctx.translate(1, -66 + Math.sin(t * 2.4) * 2); ctx.scale(.62, .62); ctx.lineJoin = ctx.lineCap = 'round'; TP.petPens.into(ctx, () => I.crownArt()); ctx.restore(); }
   };
   // flying things reuse the same drawings, baked once per size
   const baked = new Map();

@@ -33,13 +33,13 @@ async function check(name, w, h, save, run) {
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `if(!sessionStorage.seeded){sessionStorage.seeded=1;try{localStorage.setItem('__KEY__',${JSON.stringify(JSON.stringify(save))})}catch(e){}}`.replace('__KEY__', KEY) }, s);
     await send('Page.navigate', { url }, s);
     for (let i = 0; i < 60; i++) { await sleep(100); if (await js(`return !!(window.TP&&TP.app&&document.querySelector('.screen')&&document.fonts.status==='loaded')`).catch(() => false)) break; }
-    await run({ js, shot, ok, fits, tap, w, h, reload: async () => { await send('Page.reload', {}, s); await sleep(900); } });
+    await run({ KEY, js, shot, ok, fits, tap, w, h, reload: async () => { await send('Page.reload', {}, s); await sleep(900); } });
   } catch (e) { ok(false, e.message.slice(0, 300)); }
   ok(!errs.length, errs[0]); await send('Target.disposeBrowserContext', { browserContextId });
 }
 const KEY = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8').match(/KEY = '([^']+)'/)[1];
 const SIZES = [[375, 667], [390, 844], [430, 932], [768, 1024], [844, 390], [667, 375], [1280, 720], [1440, 900]], jobs = [];
 const add = (name, sizes, save, run) => { if (name.includes(only)) for (const [w, h] of sizes) jobs.push(() => check(name, w, h, save, run)); };
-const { CHECKS } = await import('./look-checks.mjs'); CHECKS(add, SIZES, SAVES, sleep);
+const { CHECKS, MORE } = await import("./look-checks.mjs"); CHECKS(add, SIZES, SAVES, sleep); MORE(add, SIZES, SAVES, sleep);
 await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()(); }));
 console.log(`${good} passed, ${bad} failed. Pictures in ${out}`); ws.close(); chrome.kill(); web.close(); await sleep(300); try { fs.rmSync(home, { recursive: true, force: true }); } catch { /* chrome still closing */ } process.exit(bad ? 1 : 0);

@@ -121,13 +121,11 @@
     if (!plain(r) || !isInt(r.level, 0, LAST) || !isInt(r.diff, 0, 2) || !own(TP.HEROES, r.hero) || !plain(r.data)) return null;
     const team = cleanTeam(r.team), s = r.data, num = (v, a, b) => (Number.isFinite(v) ? clamp(v, a, b) : a);
     if (!team.length || !Array.isArray(s.pets) || !isInt(s.wave, 0, TP.LEVELS[r.level].waves - 1)) return null;
-    const pets = [], used = new Set();
+    const pets = [];
     let nid = 1;
-    for (const q of s.pets.slice(0, TP.W * TP.H)) {
-      if (!plain(q) || !(q.k === r.hero || team.includes(q.k)) || !isInt(q.c, 0, TP.W - 1) || !isInt(q.r, 0, TP.H - 1)) continue;
-      const cell = q.c + ',' + q.r;
-      if (used.has(cell) || (q.k === r.hero && pets.some(x => x.k === q.k))) continue;
-      used.add(cell);
+    for (const q of s.pets.slice(0, 400)) {
+      if (!plain(q) || !(q.k === r.hero || team.includes(q.k)) || !Number.isFinite(q.c) || !Number.isFinite(q.r) || q.c < -.2 || q.r < -.2 || q.c > TP.W - .8 || q.r > TP.H - .8) continue;
+      if (pets.some(x => Math.hypot(x.c - q.c, x.r - q.r) < .5) || (q.k === r.hero && pets.some(x => x.k === q.k))) continue;
       pets.push({ id: nid++, k: q.k, c: q.c, r: q.r, up: cleanUp(q), mode: ['first', 'last', 'close', 'strong'].includes(q.mode) ? q.mode : 'first', face: q.face === -1 ? -1 : 1, spent: num(q.spent, 0, 1e5) });
     }
     const tricks = TP.cleanTricks(r.tricks, 1e4), data = { v: 2, level: r.level, diff: r.diff, team, hero: r.hero, coins: num(s.coins, 0, 1e6), lives: Math.round(num(s.lives, 1, TP.DIFF[r.diff].lives + TP.trickSum(tricks, 'lives'))),
@@ -616,7 +614,7 @@
       if (nx && nx.offsetParent) nx.focus({ preventScroll: true });
       if (!calm.matches && el.animate) el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }, { transform: 'scale(1)' }], 300);
     }
-    const pips = n => h('span.pips', { role: 'img', 'aria-label': `${n} of ${TP.TIERS} learned` }, [0, 1, 2, 3].map(q => h('i' + (q < n ? '.on' : ''))));
+    const pips = n => h('span.pips', { role: 'img', 'aria-label': `${n} of ${TP.TIERS} learned` }, TP.SKILLS.mochi[0].t.map((u, q) => h('i' + (q < n ? '.on' : ''))));
     function paint() {
       const k = skillPet, d = TP.def(k), t = state.tree[k], P = TP.SKILLS[k], g = TP.groupOf(k), can = p => t[p] < TP.TIERS && TP.skillXP(t[p]) <= xpOf(k);
       const tabs = P.map((path, p) => h('button.p' + p + (can(p) && p !== skillWay ? '.fresh' : ''), { role: 'tab', 'aria-selected': String(p === skillWay), onclick: () => { skillWay = p; shown = null; paint(); page.querySelector('.waytabs [aria-selected=true]').focus({ preventScroll: true }); } }, h('b', null, path.n), pips(t[p])));
@@ -775,7 +773,7 @@
     S.B = TP.mountBoard(cv, {
       onPlace(k, c, r) {
         if (game !== S) return;
-        const there = () => g.pets.find(p => p.c === c && p.r === r);
+        const there = () => g.pets.find(p => Math.hypot(p.c - c, p.r - r) < .01);
         if (!there() && !TP.place(g, k, c, r)) return;
         say(`${TP.def(k).n} is on patrol`);
         select(null); keepRun(); S.sig = '';
@@ -791,9 +789,10 @@
     if (/coin/i.test(w)) return 'Not enough coins yet';
     if (/hero|once/i.test(w)) return 'Your hero is already on patrol';
     if (/path/i.test(w)) return 'Keep the path clear';
-    if (/pet|taken|occup/i.test(w)) return 'Someone is already sitting there';
+    if (/taken/i.test(w)) return 'Too close to another pet';
+    if (/prop/i.test(w)) return 'Something is in the way there';
     if (/ /.test(w)) return w;
-    return 'Pick an empty spot next to the path';
+    return 'Pick a free spot next to the path';
   }
   function toast(t, sec) { if (!game) return; const e = game.u.toast; e.textContent = t; e.hidden = false; game.toastT = sec || 1.8; }
   // foes that need explaining: a picture, a name and what they do, one after the other along the bottom of the board
@@ -878,9 +877,9 @@
       h('button.mini', { 'aria-label': `Sell for ${worth} coins`, onclick: () => { TP.sell(g, p); closePicked(); keepRun(); } }, 'Sell', svg('coin'), String(worth)),
       h('button.x', { 'aria-label': 'Close', onclick: closePicked }, svg('close')));
     return h('.up', { role: 'group', 'aria-label': d.n }, head, h('.paths' + (p.up[0] || p.up[1] ? '' : '.choose'), null, TP.SKILLS[p.k].map((P, i) => {
-      const n = p.up[i], is = TP.pathState(g, p, i), u = P.t[Math.min(n, 3)], cost = is === 'ok' ? TP.upgradeCost(g, p, i) : null;
-      const top = h('.lane', null, h('span', null, P.n), h('span.pips', { role: 'img', 'aria-label': `${n} of 4` }, [0, 1, 2, 3].map(q => h('i' + (q < n ? '.on' : '')))));
-      const look = lookAt(p.k, i, is === 'max' ? 4 : n + 1);
+      const n = p.up[i], is = TP.pathState(g, p, i), u = P.t[Math.min(n, TP.TIERS - 1)], cost = is === 'ok' ? TP.upgradeCost(g, p, i) : null;
+      const top = h('.lane', null, h('span', null, P.n), h('span.pips', { role: 'img', 'aria-label': `${n} of ${TP.TIERS}` }, TP.SKILLS.mochi[0].t.map((u, q) => h('i' + (q < n ? '.on' : '')))));
+      const look = lookAt(p.k, i, is === 'max' ? TP.TIERS : n + 1);
       return h('button.path.p' + i + '.' + is, { 'data-cost': cost, 'aria-disabled': is === 'ok' ? null : 'true', onclick: () => {
         if (is === 'learn') return toast(`${d.n} has not learned ${u.n}. Learn it under Pet paths before a level`, 3);
         if (is === 'closed') return toast('This pet already picked its path', 2.5);
@@ -893,7 +892,7 @@
 
   function hintFor(g) {
     if (state.hints || g.level !== 0 || g.wave > 0 || g.active || beaten(0)) return null;
-    if (!heroOut(g)) return { t: `Drag ${TP.def(g.hero).n} to a spot next to the path`, k: g.hero };
+    if (!heroOut(g)) return { t: `Drag ${TP.def(g.hero).n} anywhere next to the path`, k: g.hero };
     if (g.pets.length < 2) return { t: `Now add ${TP.def(g.team[0]).n} near a corner`, k: g.team[0] };
     return { t: 'All set! Waves come by themselves. Tap a pet to upgrade it', k: 'start' };
   }

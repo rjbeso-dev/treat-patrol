@@ -125,3 +125,10 @@ iOS 26 and later blur what lies under the status bar unless a fixed, full width,
 - Heroes have their own screen (`showHeroes`); Pets has four groups. The Skills screen has two tabs: Tricks and Pet paths (the old one).
 - Waves are about 1.9 times bigger. `K.coin` lowers the coins of each foe (`g.dust` keeps the fractions) so the total stays the same. The bot in `tools/balance.mjs` learns tricks as it goes (`tricksFor`).
 - `node tools/look.mjs <folder> [check]` opens the game in headless Chrome at eight sizes, tests the screens and saves pictures. The checks are in `tools/look-checks.mjs`.
+
+## Free placement and the fifth upgrade (31 Dec 2026)
+- Pets stand anywhere. `p.c` and `p.r` may be fractions; the middle of a pet is still `c + .5, r + .5`. `TP.spotTrouble(g, c, r)` says why a spot is not free ('edge', 'path', 'prop', 'taken'), `TP.nearSpot` slides to the closest free one, which is what makes a finger good enough. Sizes: `TP.FOOT`, `TP.ROADHALF`, `TP.PROPR`. Never compare places with `===`.
+- Runs saved on whole tiles still load; a saved pet that would now stand on a road or a prop is paid back in full.
+- The ground is open with soft patches, no checkerboard. While placing, the board tints what a footprint may not touch.
+- `TP.TIERS` is 5. The fifth upgrades are in `LAST` in `js/skills.js`, 9 times the price of the pet and 2,000 XP. Their looks (`TP.drawLegend`, `LEGEND` colors) add rays, a crown and the pet's own shots circling it.
+- The bot plans whole paths; with `focus: 8` it saves up for legends. `--fit` tunes against the stronger of the two.

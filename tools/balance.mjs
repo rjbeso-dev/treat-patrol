@@ -29,7 +29,7 @@ function samples(g) { // points along every path
   });
 }
 // tiers a steady player has learned by each level
-export function ownFor(level) { const t = level < 1 ? 1 : level < 4 ? 2 : level < 8 ? 3 : 4; return Object.fromEntries(Object.keys(TP.SKILLS).map(k => [k, [t, t]])); }
+export function ownFor(level) { const t = level < 1 ? 1 : level < 4 ? 2 : level < 8 ? 3 : level < 16 ? 4 : 5; return Object.fromEntries(Object.keys(TP.SKILLS).map(k => [k, [t, t]])); }
 // tricks a steady player owns by each level: about 2.5 stars a level, spread over the trees from the top down
 const PLAN = [0, 1, 3, 5, 2, 4], known = {};
 export function tricksFor(level) {
@@ -56,25 +56,27 @@ function worth(g, k, s, cover, next) {
   return s.dmg * s.rate * crowd * Math.sqrt(s.multi) * (s.multi > 1 ? 1.15 : 1) * control * cover * share / g.paths.length;
 }
 function choose(g, pts, o) {
-  const cover = (c, r, range) => pts.reduce((n, p) => n + ((p[0] - c - .5) ** 2 + (p[1] - r - .5) ** 2 <= range * range), 0);
+  const memo = pts.memo || (pts.memo = new Map());
+  const cover = (c, r, range) => { const id = c + ',' + r + ',' + range; let n = memo.get(id); if (n === undefined) { n = pts.reduce((n, p) => n + ((p[0] - c - .5) ** 2 + (p[1] - r - .5) ** 2 <= range * range), 0); memo.set(id, n); } return n; };
   const count = {}; for (const p of g.pets) count[p.k] = (count[p.k] || 0) + 1;
   const next = upcoming(g), opts = [], cells = [];
   const total = g.pets.reduce((n, p) => n + p.st.dmg * p.st.rate, 1);
   for (const q of next) { const have = g.pets.reduce((n, p) => n + (hurts(p.st, q) ? p.st.dmg * p.st.rate : 0), 0) / total; q.need = o.blind ? 1 : 1 + 4 * Math.max(0, .5 - have); }
   const heroIn = g.pets.some(p => p.k === g.hero);
-  for (let r = 0; r < TP.H; r++) for (let c = 0; c < TP.W; c++) if (TP.freeCell(g, c, r)) cells.push([c, r, cover(c, r, 2.3)]);
-  cells.sort((a, b) => b[2] - a[2]);
+  // spots are fixed for a level apart from the pets in them, so the open ones are worked out once
+  const open = pts.open || (pts.open = (() => { const out = [], pets = g.pets; g.pets = []; for (let r = 0; r <= TP.H - 1; r += .25) for (let c = 0; c <= TP.W - 1; c += .25) if (TP.freeCell(g, c, r)) out.push([c, r, cover(c, r, 2.3)]); g.pets = pets; return out.sort((a, b) => b[2] - a[2]); })());
+  for (const q of open) if (!g.pets.some(p => Math.hypot(p.c - q[0], p.r - q[1]) < 2 * TP.FOOT - .001)) cells.push(q);
   for (const k of heroIn ? g.team : [g.hero]) {
     const d = TP.def(k), st = TP.stats(k, null, g.tricks), price = TP.petCost(g, k);
     if (d.kind === 'coin') { if (!count[k] && g.wave < g.waves / 2 && g.pets.length > 3) { const e = cells[cells.length - 1]; opts.push({ k, c: e[0], r: e[1], cost: price, v: 1e4 }); } continue; }
     if (d.kind === 'aura') {
       if (g.pets.length < 6 || count[k]) continue;
       let best = null;
-      for (const [c, r] of cells) { const v = g.pets.reduce((n, p) => n + (p.st.dmg && Math.hypot(p.c - c, p.r - r) <= d.range ? worth(g, p.k, p.st, cover(p.c, p.r, p.st.range), next) : 0), 0) * d.buff; if (!best || v > best.v) best = { k, c, r, cost: price, v }; }
+      for (const [c, r] of cells.filter((q, i) => i % 4 === 0)) { const v = g.pets.reduce((n, p) => n + (p.st.dmg && Math.hypot(p.c - c, p.r - r) <= d.range ? worth(g, p.k, p.st, cover(p.c, p.r, p.st.range), next) : 0), 0) * d.buff; if (!best || v > best.v) best = { k, c, r, cost: price, v }; }
       if (best) opts.push(best); continue;
     }
     let best = null;
-    for (const [c, r] of cells.slice(0, 16)) { const v = worth(g, k, st, cover(c, r, d.range), next); if (!best || v > best.v) best = { k, c, r, cost: price, v }; }
+    for (const [c, r] of cells.slice(0, 24)) { const v = worth(g, k, st, cover(c, r, d.range), next); if (!best || v > best.v) best = { k, c, r, cost: price, v }; }
     if (!best) continue;
     best.v *= (o.only ? (k === o.only ? 3 : 1) : 1 / (1 + .3 * (count[k] || 0))) * (k === 'pixel' && !count.pixel && g.wave ? 2.5 : 1);
     opts.push(best);
@@ -82,7 +84,7 @@ function choose(g, pts, o) {
   if (!o.noUpgrades) for (const p of g.pets) {
     if (TP.isHero(p.k) || !p.st.dmg) continue;
     const now = worth(g, p.k, p.st, cover(p.c, p.r, p.st.range), next);
-    for (const path of o.path === undefined ? [0, 1] : [o.path]) for (let ahead = 1; ahead <= 2; ahead++) { // looks two tiers up a path
+    for (const path of o.path === undefined ? [0, 1] : [o.path]) for (let ahead = 1; ahead <= (o.ahead || 5); ahead++) { // looks up the whole path
       const up = p.up.slice(); let cost = 0, ok = true;
       for (let i = 0; i < ahead; i++) { if (!TP.tierOpen(up, path) || g.own[p.k][path] <= up[path]) { ok = false; break; } cost += TP.stepCost(g, p.k, path, up[path]); up[path]++; }
       if (!ok) break;
@@ -91,12 +93,18 @@ function choose(g, pts, o) {
   }
   return opts.sort((a, b) => b.v / Math.max(1, b.full || b.cost) - a.v / Math.max(1, a.full || a.cost));
 }
+const cover = (g, pts, p) => pts.filter(q => (q[0] - p.c - .5) ** 2 + (q[1] - p.r - .5) ** 2 <= p.st.range ** 2).length;
 function spend(g, pts, o) {
   for (let guard = 0; guard < 40; guard++) {
     if (o.maxPets && g.pets.length >= o.maxPets) return;
     const opts = choose(g, pts, o), top = opts[0];
     if (!top || top.v <= 0) return;
     // save up for the best idea when it is nearly affordable
+    if (o.focus && g.pets.length > o.focus && !g.leaked) { // a player who saves up for one legend after another
+      const p = g.pets.filter(p => p.st.dmg && !TP.isHero(p.k) && Math.max(...p.up) < TP.TIERS).map(p => [Math.max(...p.up) * 1e6 + p.st.dmg * p.st.rate * cover(g, pts, p), p]).sort((a, b) => b[0] - a[0])[0];
+      const q = p && opts.filter(x => x.p === p[1]).sort((a, b) => b.v - a.v)[0];
+      if (q) { if (q.cost > g.coins) return; assert(TP.upgrade(g, q.p, q.path)); continue; }
+    }
     const act = top.cost <= g.coins ? top : top.cost > g.coins * 1.6 ? opts.find(x => x.cost <= g.coins) : null;
     if (!act) return;
     if (act.p) assert(TP.upgrade(g, act.p, act.path));
@@ -136,7 +144,7 @@ export function play(level, diff, o = {}) {
       assert(i < 60 * 300, `wave ${g.wave} on level ${level + 1} never ends`);
     }
     longest = Math.max(longest, busy - t0);
-    log.push(before - g.lives);
+    log.push(before - g.lives); g.leaked = before > g.lives;
     if (o.each && g.over >= 0) o.each(g, g.wave - 1); // the campaign tool pays xp here
   }
   return { won: g.over === 1, lives: g.lives, max: g.maxLives, stars: g.over === 1 ? TP.stars(g) : 0, min: (busy + g.waves * 4) / 60, wave: g.wave, waves: g.waves, peak, longest, log, g };
@@ -148,7 +156,7 @@ export function margin(level, o = {}) {
   D.hp = keep; return lo * step ** (wins - .5);
 }
 // the same measure by halving: far fewer games, good enough to fit with (the full table checks the result)
-function quick(level, o) {
+export function quick(level, o) {
   const D = TP.DIFF[1], keep = D.hp; let a = .5, b = 3.5;
   for (let i = 0; i < 5; i++) { const m = Math.sqrt(a * b); D.hp = m; if (play(level, 1, o).won) a = m; else b = m; }
   D.hp = keep; return Math.sqrt(a * b);
@@ -160,10 +168,10 @@ else if (args.includes('--fit')) { // finds the hp trim that leaves each level t
   const n = args.filter(x => /^\d+$/.test(x)).map(Number), from = (n[0] || 1) - 1, to = n[1] || 100;
   const want = TP.headroom;
   const out = {};
-  for (let l = from; l < to; l++) { let v = TP.TUNE.lvl[l] || 2; let team; for (let i = 0; i < 3; i++) {
+  for (let l = from; l < to; l++) { let v = TP.TUNE.lvl[l] || 2; let team, focus; for (let i = 0; i < 3; i++) {
     TP.TUNE.lvl[l] = v; let m;
     const hero = l < 12 ? heroFor(l) : 'shadow'; // later heroes are a reward, so levels do not ask for them
-    if (i) m = quick(l, { team, hero }); else { const all = teamsFor(l).map(t => [quick(l, { team: t, hero }), t]).sort((a, b) => b[0] - a[0]); [m, team] = all[0]; }
+    if (i) m = quick(l, { team, hero, focus }); else { const all = teamsFor(l).flatMap(t => (l < 20 ? [0] : [0, 8]).map(f => [quick(l, { team: t, hero, focus: f }), t, f])).sort((a, b) => b[0] - a[0]); [m, team, focus] = all[0]; }
     v = Math.max(.3, v * m / want(l));
   } out[l] = +v.toFixed(2); }
   console.log(JSON.stringify(out));

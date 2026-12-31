@@ -629,10 +629,14 @@
   function paintGround(ctx, level, simple) {
     const L0 = TP.LEVELS[level], W = TP.WORLDS[L0.w], id = W.tex || W.id, look = W.road || { yard: 'gravel', beach: 'planks', snow: 'dash', roof: 'slabs' }[id], rnd = TP.rng(level * 977 + 13), w = TP.W, h = TP.H;
     const g2 = mix(W.g2, W.tex ? W.deco : W.id === 'roof' ? '#6b2430' : id === 'snow' ? '#8fbfdc' : id === 'beach' ? '#e0a04e' : W.deco, simple ? 0.16 : 0.1);
-    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
-      ctx.fillStyle = (r + c) % 2 ? g2 : W.g1; ctx.fillRect(c, r, 1.02, 1.02);
-      if (!simple) tile(ctx, id, c, r, W, rnd);
+    ctx.fillStyle = W.g1; ctx.fillRect(0, 0, w, h); // open ground with big soft patches, no tiles
+    const soil = TP.rng(level * 31 + 5); ctx.fillStyle = g2;
+    for (let i = 0; i < 13; i++) {
+      const x = soil() * w, y = (i + soil()) * h / 13, R = .9 + soil() * 1.3, n = 9, a0 = soil() * TAU, rr = Array.from({ length: n }, () => R * (.72 + soil() * .45));
+      ctx.beginPath(); for (let k = 0; k <= n; k++) { const a = a0 + k / n * TAU, q = rr[k % n]; if (!k) ctx.moveTo(x + cos(a) * q * 1.25, y + sin(a) * q * .8); else { const pa = a0 + (k - .5) / n * TAU, pm = (rr[k - 1] + q) / 2 * 1.14; ctx.quadraticCurveTo(x + cos(pa) * pm * 1.25, y + sin(pa) * pm * .8, x + cos(a) * q * 1.25, y + sin(a) * q * .8); } }
+      ctx.fill();
     }
+    if (!simple) for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) tile(ctx, id, c, r, W, rnd);
     const rs = L0.paths.map((p, i) => route(p, level + '.' + i)), end = rs[0][rs[0].length - 1], ends = rs.map(r => r[r.length - 1]).filter((e, i, a) => a.findIndex(o => o.x === e.x && o.y === e.y) === i);
     const all = (width, color, dy = 0) => {
       ctx.save(); ctx.translate(0, dy); ctx.strokeStyle = ctx.fillStyle = color; ctx.lineWidth = width;

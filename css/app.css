@@ -624,3 +624,4 @@ dialog .top h2 { padding-top: 7px; }
 @media (min-width: 600px) and (max-height: 520px) { .heroid .about { text-align: left; } .heroid .about p { margin-left: 0; margin-right: 0; } }
 @media (min-width: 1100px) and (min-height: 640px) and (max-height: 830px) { .trick { align-content: start; padding-top: 10px; gap: 3px; } .trick .disc { width: 46px; height: 46px; border-radius: 16px; } .trick .disc canvas { width: 38px !important; height: 38px !important; } .trick b { height: 1.1em; font-size: 13px; } .spendline { margin-top: -5px; } }
 @media (min-width: 600px) and (max-height: 520px) { .heroid { grid-template-columns: 84px minmax(0, 1fr); min-width: 0; } .heroid .about { min-width: 0; } .heroid .facts { min-width: 0; } }
+@media (min-width: 760px) and (max-height: 520px) { .whois { min-width: 0; } .whois .about { flex: 1 1 0; min-width: 0; text-align: left; order: 1; } .whois .about p { margin-left: 0; margin-right: 0; } }
