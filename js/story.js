@@ -107,7 +107,42 @@
     'You are on the moon. Somebody waddled here first.', 'The road goes around the holes. Most of the time.', 'What goes around comes around. Twice.', 'It is not real cheese. Mochi checked.', 'The dust sparkles where the King rolled by.', 'The Colonel stands guard for the very last time.', 'It is the long way around, and very dark. Stay together.', 'Make a wish, but keep one eye on the road.', 'Everything floats a little. Hold on to the treats.', 'A small signal, again and again. It sounds like a birthday song.', 'He set the table for twelve. Go and get him.',
   ];
 
-  /* What a boss says when it rolls in, by level. */
-  TP.TAUNT = { 5: 'VROOM! Bow to the Vroom King!', 10: 'Bath time! Everybody in!', 15: 'Attention! Prepare to jump!', 20: 'BOOM. Go on, hide.', 25: 'You again? Out of my way!', 30: 'Is that a puddle? It is mine!', 35: 'Not in front of the beans!', 40: 'Sorry about this. BOOM.', 45: 'What did you do to my army?', 50: 'Do not look at the syrup!', 55: 'Good morning! On guard!', 60: 'I am not crying. It is rain.', 65: 'I am NOT too loud!', 70: 'It is all bath! QUACK!', 75: 'Almost a pickle! Charge!', 80: 'Listen, he answers! BOOM!', 85: 'Why do you keep following me?', 90: 'One last splash!', 95: 'My last day, done properly!', 100: 'Nobody ever stays!' };
+  /* What a boss says when it rolls in, and again at half its health, by level. */
+  TP.TAUNT = {
+    5: ['VROOM! Bow to the Vroom King!', 'You only win because there are more of you!'], 10: ['Bath time! Everybody in!', 'You missed a spot! All of you!'], 15: ['Attention! Prepare to jump!', 'Why is nobody jumping?'], 20: ['BOOM. Go on, hide.', 'You are still here?'],
+    25: ['You again? Out of my way!', 'Stop sticking together like that!'], 30: ['Is that a puddle? It is mine!', 'So thirsty. Quack.'], 35: ['Not in front of the beans!', 'Mother, look away!'], 40: ['Sorry about this. BOOM.', 'Oh. This feels like rain.'],
+    45: ['What did you do to my army?', 'Nobody talks to a vacuum!'], 50: ['Do not look at the syrup!', 'I am stuck. Keep fighting, but I am stuck.'], 55: ['Good morning! On guard!', 'Well fought! Very well fought!'], 60: ['I am not crying. It is rain.', 'It is a lot of rain.'],
+    65: ['I am NOT too loud!', 'Was I too loud?'], 70: ['It is all bath! QUACK!', 'Best day of my life!'], 75: ['Almost a pickle! Charge!', 'I can taste it! It is me!'], 80: ['Listen, he answers! BOOM!', 'Why does he only say what I say?'],
+    85: ['Why do you keep following me?', 'Leave me alone. Everybody does.'], 90: ['One last splash!', 'I will miss this. Quack.'], 95: ['My last day, done properly!', 'Good morning, freedom!'], 100: ['Nobody ever stays!', 'Why do you not just go home?'],
+  };
+
+  /* One thing a pet says in the middle of each level. Anybody may say it. Boss levels have their own talk. */
+  TP.MID = [
+    'They never even say hello.', 'Did that one just beep a name?', 'Look, one of them is carrying a bit of paper.',
+    'So much sand in my fur.', '', 'One of them had a shiny crumb on it. A golden one.',
+    'My breath is a cloud. Look!', 'Somebody hummed just now. Was that you?', 'I think that pine tree blinked.',
+    '', 'Whose socks are these?', 'He is up there. I can see his crown.',
+    'It smells like rain and old leaves.', 'I can hear somebody say good morning. Very far away.', '', 'I like the round orange ones.', 'Stay close. I know that tune from somewhere.', 'That tune again. It makes me sleepy.', 'The squirrels are cheering for us!', '', 'He went this way. The leaves are all tidy.', 'These mushrooms know something.', 'There is a hole in that tree. We should look inside.',
+    'The bowl here is half empty already.', '', 'There used to be water here, and ducks.', 'That lizard just winked at me.', 'Hot paw. Hot paw. Hot paw.', 'I cannot see the others. Still here? Good.', '', 'He stopped here last night. One set of wheels, and a long way around.', 'I saw our house over there. Then it was gone.', 'I miss my blanket.', 'Listen. It is that song again.',
+    '', 'I think I have seen this hay before.', 'He cleaned the whole yard on his way through. Odd, for a villain.', 'The flowers are looking at us. Wave!', 'The ducks say the King was polite to them.', '', 'That tractor is louder than the King.', 'Something smells like cake.', 'It rained here because somebody was brave.', 'I can hear music from the fair.', '',
+    'I only licked it once.', 'He could have taken all of this. Why did he not?', 'There are twelve little plates in that window.', 'A lollipop is just a round treat with a tail.', '', 'Nobody touch the cake.', 'My paws are stuck. Both of them. All of them.', 'It wobbles when I bark.', 'He set a table over there, and then he put it all away.', '', 'So many candles. Is it a birthday?',
+    'Who leaves all their toys behind?', 'This marble has my nose in it.', 'The train stops for everyone here.', '', 'It is dusty down here. He would have hated that.', 'The little robots are marching out of step. On purpose, I think.', 'There is a drawing of a red vacuum on this wall.', 'That teddy has a name on its foot.', '', 'He is faster when he is sad.', 'There is his blanket. It still smells like our house.',
+    'It is like a bath, but nobody makes you.', 'I talked and a bubble came out.', '', 'The clams say he sat here and watched the light.', 'I thought that was a snake. It is a plant. I hope.', 'Even the whales know the song.', 'I keep dreaming about a warm cord.', '', 'This ship had a cook, a captain and a cat.', 'They light up so nobody is alone in the dark.', 'It is very quiet down here. I do not like it when it is quiet.',
+    'I remember the hum. I fell asleep to it.', '', 'He used to go around my tail. He never bumped it once.', 'There are ten of me in that crystal.', 'We looked for him, did we not? I am sure we did.', 'The bats heard him cry.', '', 'Say something nice. It comes back to you.', 'One more cart and the rocket can fly.', 'We are nearly there. What do we even say to him?', 'Shh. He is snoring.',
+    '', 'I can see our house from here. The light is on.', 'I jumped, and I have not come down yet.', 'Definitely cheese.', 'He rolled in circles here. All night, I think.', '', 'I do not think he is the one who should be scared.', 'I made a wish. It has wheels.', 'I hope he likes hugs.', 'That is the birthday song. He is playing it for himself.', '',
+  ];
+
+  /* How each hero talks: when they step on the board, when a boss comes, when a treat is lost and on the last wave. */
+  TP.VOICE = {
+    captain: ['Treat Patrol, ready!', 'We can do this. Together!', 'Oh no, the treats!', 'Last one! Everybody, big bark!'],
+    luna: ['The moon says hello.', 'He is not as scary up close.', 'One got past me. Sorry!', 'Almost there. Stay calm.'],
+    bark: ['Sir Shukshuk, at your service!', 'At last, a worthy foe!', 'My honor! And my snack!', 'Hold the line, friends!'],
+    shadow: ['You did not see me arrive.', 'Big. Loud. Easy.', 'That one was sneakier than me.', 'One more. Then a nap.'],
+    queen: ['You may begin.', 'Is that a crown? How dare he.', 'That was my treat.', 'Finish it. Nicely.'],
+    sue: ['Ahoy! Where is the trouble?', 'Load the cannon!', 'Man overboard! I mean, treat!', 'Last wave, all hands on deck!'],
+    miso: ['Who is hungry?', 'He needs a good meal, that one.', 'Not the good biscuits!', 'Dinner is almost ready!'],
+    puff: ['All systems fluffy.', 'I have a plan for this.', 'That was not in the plan.', 'Final test. Hold on to your hair.'],
+    ryu: ['RAWR. Good day.', 'My roar is bigger.', 'HEY! That was mine!', 'One last fire!'],
+  };
   if (typeof module !== 'undefined') module.exports = TP;
 })(typeof window !== 'undefined' ? window : globalThis);

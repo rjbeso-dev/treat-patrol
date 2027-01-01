@@ -518,8 +518,77 @@
     };
     next(); draw(); box.querySelector('.btn').focus();
   }
-  // the scenes of a level that nobody has seen yet, then whatever comes next
-  function tell(level, after, then) { const q = TP.TALES[level + 1 + (after ? 'a' : 'b')]; if (q && !state.tales.includes(q.id)) playTales([q], then); else then(); }
+  // ---- on the board ----
+  // A scene of the level plays on the road: foes come in at the entrance, friends from the bowl. The level waits until it is over
+  const NEWCOMER = { '3a': 'luna', '6a': 'bark', '9a': 'shadow', '15a': 'queen', '25a': 'sue', '45a': 'miso', '65a': 'puff', '85a': 'ryu' }, WAITING = { '12a': ['boss'], '60b': ['thunder'], '100b': ['boss', 'luna'], '100a': ['boss', 'luna'] };
+  const unseen = (level, after) => { const q = TP.TALES[level + 1 + (after ? 'a' : 'b')]; return q && !state.tales.includes(q.id) ? q : null; };
+  function actOut(S, q, done) {
+    const g = S.g, B = S.B, u = S.u, P = g.paths[0], who = q.lines.map(l => l[0]).filter(Boolean), name = h('b.who'), text = h('p'), go = btn('go', 'Next', null);
+    const box = h('.speech', { 'aria-live': 'polite' }, name, text, h('.went', null, btn('link', 'Skip', e => { e.stopPropagation(); end(); }), go)), wrap = h('.acting', { onclick: () => next() }, box);
+    let at = -1, pic = null, drop = null, friends = 0, strangers = 0;
+    const shut = [u.row, u.tray.parentNode, u.pod, u.up], lock = on => shut.forEach(e => { e.inert = on; });
+    const find = k => g.pets.find(p => p.k === k) || B.cast.find(x => x.k === k && !x.leave);
+    const enter = (k, there) => {
+      const foe = !!TP.FOES[k], far = foe || NEWCOMER[q.id] === k, home = far ? -1.6 : P.len + 1.4, to = far ? (foe && TP.FOES[k].boss ? 1.9 : 1.5) + strangers++ * 1.8 : P.len - 1.7 - friends++ * 1.75;
+      if (!there) sfx(foe ? TP.FOES[k].boss ? 'boss' : 'tap' : TP.def(k).sp === 'cat' ? 'meow' : 'woof');
+      return B.enter({ k, foe, home, to, d: there ? to : home });
+    };
+    const end = () => {
+      if (S.act !== act) return; S.act = null; wrap.remove(); lock(false); B.exit();
+      if (!state.tales.includes(q.id)) state.tales.push(q.id); state.tales = cleanTales(state.tales, state.stars); persist(); S.sig = S.traySig = ''; done();
+    };
+    const next = () => {
+      if (drop && !drop.got) { drop.got = true; drop.el.classList.add('got'); sfx('unlock'); go.textContent = 'Next'; return; } // the piece is picked up off the road
+      if (drop) { drop.el.remove(); drop = null; } if (pic) { pic.remove(); pic = null; }
+      if (++at >= q.lines.length) return end();
+      const [k, words, show] = q.lines[at], was = act.man, boss = B.cast.find(x => x.k === 'boss');
+      const man = act.man = k ? find(k) || enter(k) : null;
+      if (boss && q.glad <= at) boss.glad = true;
+      if (man) { if (man.act) man.said = B.now; else man.atk = 1; if (k && was !== man) for (const x of [...B.cast, ...g.pets]) if (x !== man && Math.abs(spotOf(man).x - spotOf(x).x) > .4) x.face = spotOf(man).x > spotOf(x).x ? 1 : -1; }
+      name.hidden = !k; name.textContent = k ? nameOf(k) : ''; text.textContent = words; box.classList.toggle('told', !k); box.classList.toggle('byfoe', !!TP.FOES[k]);
+      go.textContent = show === 'scrap' ? 'Pick it up' : at === q.lines.length - 1 ? q.after ? 'Done' : 'Play' : 'Next';
+      if (show === 'gold') { if (boss && q.id !== '100a') boss.hold = true; else wrap.append(pic = h('.held', null, TP.goldPic(130))); }
+      if (show === 'photo') wrap.append(pic = h('.held', null, TP.photoPic(Math.min(250, u.board.clientWidth - 40), TP.CHAPTERS.map((c, n) => n))));
+      if (show === 'scrap') { const o = S.last || B.cast[0] || { x: TP.W / 2, y: TP.H / 2 }; drop = { el: h('.drop', { 'aria-hidden': 'true' }, TP.scrapPic(q.w, 150)), x: clamp(o.x, 1, TP.W - 1), y: clamp(o.y, 1, TP.H - 1) }; wrap.append(drop.el); }
+      act.place();
+    };
+    const act = S.act = { q, man: null, next, end, place() {
+      const b = u.board.getBoundingClientRect(), to = (x, y) => { const p = B.point(x - .5, y - .5); return { x: p.x - b.left, y: p.y - b.top }; };
+      if (drop) { const p = to(drop.x, drop.y); drop.el.style.setProperty('--x', p.x + 'px'); drop.el.style.setProperty('--y', p.y + 'px'); }
+      sayAt(S, box, act.man, b);
+    } };
+    for (const x of q.after && TP.bossOf(q.level) && who.includes(TP.bossOf(q.level)) ? [TP.bossOf(q.level)] : WAITING[q.id] || []) if (!find(x)) enter(x, x !== 'luna' || q.after);
+    if (!q.lines[0][0] && q.id !== '1b' && who.includes('captain') && !find('captain')) enter('captain');
+    showClear(S, null); select(null); lock(true); u.board.append(wrap); next(); go.focus({ preventScroll: true });
+  }
+  const spotOf = p => (p.act || p.hp !== undefined ? p : { x: p.c + .5, y: p.r + .5 }); // actors and foes know their place, pets stand in a cell
+  // puts a bubble above somebody, or below or beside where there is more room, and always inside the board
+  function sayAt(S, el, man, b) {
+    b = b || S.u.board.getBoundingClientRect(); const w = el.offsetWidth, hh = el.offsetHeight, W = b.width, H = b.height, st = el.style;
+    if (!man) { st.left = (W - w) / 2 + 'px'; st.top = H - hh - 14 + 'px'; el.dataset.tip = ''; return; }
+    const at = spotOf(man), p = S.B.point(at.x - .5, at.y - .5), z = (man.act ? S.B.sizeOf(man) : man.scale || 1) * S.B.cell, x = p.x - b.left, y = p.y - b.top, up = y - z * .72 - hh - 12, low = y + z * .5 + 14;
+    let left = clamp(x - w / 2, 6, W - w - 6), top, tip;
+    if (up >= 2) { top = up; tip = 'down'; } else if (low + hh <= H - 4) { top = low; tip = 'up'; }
+    else { top = clamp(y - hh / 2, 6, H - hh - 6); const right = x + z * .6 + 14; left = right + w < W - 4 ? right : clamp(x - z * .6 - 14 - w, 6, W - w - 6); tip = 'none'; }
+    st.left = left + 'px'; st.top = top + 'px'; el.dataset.tip = tip; st.setProperty('--tip', clamp(x - left, 24, w - 24) + 'px');
+  }
+  // ---- while a wave runs: short words that ask for nothing and do not stop the game ----
+  function speak(S, man, words) { if (words && man) { S.talks = S.talks || []; if (S.talks.length < 3) S.talks.push({ man, words }); } }
+  const onBoard = (g, m) => g.foes.includes(m) || g.pets.includes(m);
+  function talkTick(S, dt) {
+    const g = S.g, hero = g.pets.find(p => p.k === g.hero), once = id => !S.told.has(id) && !!S.told.add(id), V = TP.VOICE[g.hero], T = TP.TAUNT[g.level + 1];
+    for (const f of g.foes) if (TP.FOES[f.k].boss && T && f.d > 1) { if (once('say-boss')) { speak(S, f, T[0]); speak(S, hero, V[1]); } if (f.hp < f.max / 2 && once('say-half')) speak(S, f, T[1]); }
+    if (g.foes.length) { const f = g.foes.find(f => TP.FOES[f.k].boss) || g.foes[0]; S.last = { x: f.x, y: f.y }; } // where the last foe was: a photo piece lies there
+    if (S.lives !== undefined && g.lives < S.lives && g.lives > 0 && once('say-leak')) speak(S, hero, V[2]);
+    S.lives = g.lives;
+    if (S.talk && ((S.talk.t -= dt) <= 0 || !onBoard(g, S.talk.man) || g.over)) { S.talk.el.remove(); S.talk = null; }
+    while (!S.talk && !g.over && S.talks && S.talks.length) {
+      const q = S.talks.shift(); if (!onBoard(g, q.man)) continue;
+      const foe = !!TP.FOES[q.man.k], el = h('.speech.mini' + (foe ? '.byfoe' : ''), { role: 'status' }, h('p', null, q.words)); S.u.board.append(el); S.talk = { man: q.man, el, t: 1.6 + q.words.length * .045 };
+      if (!foe) sfx(TP.def(q.man.k).sp === 'cat' ? 'meow' : 'woof');
+    }
+    if (S.talk) sayAt(S, S.talk.el, S.talk.man);
+  }
   function showStory() {
     screen = 'story';
     const got = pieces(), all = Object.values(TP.TALES), seen = all.filter(reached).length, cur = pageChapter();
@@ -759,8 +828,7 @@
     for (let w = 0; w < TP.LEVELS[level].waves; w++) for (const f of TP.waveInfo(level, w)) f.tr.forEach(t => set.add(t));
     return Object.keys(TP.TRAITS).filter(t => set.has(t));
   }
-  function openPrep(level) { tell(level, false, () => prep(level)); }
-  function prep(level) {
+  function openPrep(level) {
     const traits = levelTraits(level), plan = h('.plan'), chips = h('.chips', { 'aria-label': 'Special foes in this level' });
     let diff = state.diff, team = fillTeam(state.team), hero = unlocked(state.hero) ? state.hero : 'captain';
     const about = h('p.sub'), heat = h('.heat', { role: 'img' }), best = h('.best'), count = h('span'), run = savedRun();
@@ -873,6 +941,7 @@
         const there = () => g.pets.find(p => Math.hypot(p.c - c, p.r - r) < .01);
         if (!there() && !TP.place(g, k, c, r)) return;
         say(`${TP.def(k).n} is on patrol`);
+        if (TP.isHero(k) && !S.told.has('say-hero')) { S.told.add('say-hero'); speak(S, there(), TP.VOICE[k][0]); }
         select(null); keepRun(); S.sig = '';
       },
       onPick(p) { if (game === S) { const was = S.picked; S.picked = p || null; if (p) S.menu = TP.isHero(p.k); else if (was && TP.isHero(was.k)) S.menu = false; if (S.sel) { S.sel = null; S.B.select(null); if (p) S.picked = p; } S.sig = S.traySig = ''; } },
@@ -881,6 +950,7 @@
     });
     S.B.setGame(g);
     keepRun(); paintGame();
+    const tale = unseen(g.level, false); if (tale && !g.wave && !g.pets.length) actOut(S, tale, () => {});
   }
   // a small price bubble at an obstacle: one tap clears it
   function showClear(S, o) {
@@ -913,7 +983,7 @@
     const e = S.u.news, n = S.news.shift(); e.hidden = !n; if (!n) return;
     const F = TP.FOES[n.k], T = n.t && TP.TRAITS[n.t]; S.newsT = 5;
     e.classList.toggle('boss', !T && !!F.boss);
-    e.replaceChildren(h('span.pic', null, foePic(n.k, 60), T && traitPic(n.t)), h('div', null, h('b', null, T ? `${T.n} foes` : F.n), h('span', null, T ? TRICK[n.t] : F.boss && TP.TAUNT[S.g.level + 1] ? `“${TP.TAUNT[S.g.level + 1]}” ${F.d}` : F.d)));
+    e.replaceChildren(h('span.pic', null, foePic(n.k, 60), T && traitPic(n.t)), h('div', null, h('b', null, T ? `${T.n} foes` : F.n), h('span', null, T ? TRICK[n.t] : F.d)));
     e.style.animation = 'none'; void e.offsetWidth; e.style.animation = '';
   }
 
@@ -960,6 +1030,8 @@
     for (const f of wave) if (!state.met.includes(f.k)) add(f.k, { k: f.k });
     for (const f of wave) for (const t of f.tr) add(t, { k: f.k, t });
     if (S.news.length) nextNews(S);
+    if (g.wave === Math.floor(g.waves / 2) && g.pets.length) speak(S, g.pets[Math.floor(Math.random() * g.pets.length)], TP.MID[g.level]);
+    if (g.wave === g.waves - 1 && !TP.bossOf(g.level)) speak(S, g.pets.find(p => p.k === g.hero), TP.VOICE[g.hero][3]);
     state.met = cleanMet([...state.met, ...kinds]); S.sig = '';
     if (g.level === 0) state.hints = true;
     persist(); say(`Wave ${g.wave + 1} started`);
@@ -1091,18 +1163,19 @@
   function tickGame(dt) {
     const S = game, g = S.g, paused = dialogs.length > 0 && !S.ended;
     if (paused) { S.B.draw(0); return; }
-    if (!dialogs.length || S.ended) {
+    if (!S.act && (!dialogs.length || S.ended)) {
       const wasActive = g.active;
       S.acc = Math.min(S.acc + dt * state.speed, state.speed * 6 / 60);
       while (S.acc >= 1 / 60) { TP.step(g, 1 / 60); S.acc -= 1 / 60; }
       if (!wasActive && g.active) waveBegan(S);
       if (wasActive && !g.active && g.over >= 0) { const n = g.diff + 1 + TP.trickSum(g.tricks, 'treat'); state.earned += n; S.treats += n; const got = TP.waveXP(g, g.wave - 1); for (const k in got) { state.xp[k] += got[k]; S.xp[k] = (S.xp[k] || 0) + got[k]; } S.sig = ''; if (!g.over) keepRun(); }
     }
+    if (S.act) { paintGame(); S.B.draw(dt); if (S.act) S.act.place(); return; } // the story has the board, the level waits
     if (S.newsT > 0 && (S.newsT -= dt) <= 0) nextNews(S);
     if (S.toastT > 0 && (S.toastT -= dt) <= 0) S.u.toast.hidden = true;
     if (g.over && !S.ended) { S.ended = 1; S.endT = 1.5; finish(S); }
     if (S.endT > 0 && (S.endT -= dt) <= 0) S.show();
-    paintGame(); S.B.draw(dt);
+    paintGame(); S.B.draw(dt); talkTick(S, dt);
   }
 
   function finish(S) {
@@ -1114,7 +1187,7 @@
       const more = Math.max(0, n - (state.stars[key] || 0)) * 8; state.earned += more; S.treats += more;
       state.stars[key] = Math.max(state.stars[key] || 0, n);
       const fresh = first ? TP.rewards(g.level + 1) : { picks: [], heroes: [] };
-      S.show = () => tell(g.level, true, () => { if (game === S) showWin(g, n, fresh, S); });
+      S.show = () => { const q = unseen(g.level, true), end = () => { if (game === S) showWin(g, n, fresh, S); }; if (q) actOut(S, q, end); else end(); };
     } else S.show = () => showLose(g, S);
     persist();
   }
@@ -1185,6 +1258,7 @@
     if (e.detail && b.closest('.play')) b.blur();
   });
   document.addEventListener('keydown', e => {
+    if (game && game.act && !dialogs.length) { if (e.key === 'Escape') game.act.end(); return; }
     if (!game || dialogs.length || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
     const onBtn = e.target.closest && e.target.closest('button');
     if (e.key >= '1' && e.key <= '6') { const c = game.cards[+e.key - 1]; if (c) tapCard(c.k); }
@@ -1204,7 +1278,7 @@
   });
   window.addEventListener('pagehide', keepRun);
 
-  TP.app = { get state() { return state; }, get game() { return game && game.g; }, get board() { return game && game.B; }, go, startLevel, tale: id => playTales([TP.TALES[id]]) };
+  TP.app = { get state() { return state; }, get game() { return game && game.g; }, get board() { return game && game.B; }, go, startLevel, tale: id => playTales([TP.TALES[id]]), get scene() { return game && game.act; } };
 
   function start(data) {
     data = data || {};

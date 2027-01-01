@@ -513,6 +513,30 @@
       if (sx !== 1) { const fy = y + s * .42; ctx.save(); ctx.translate(x, fy); ctx.scale(sx, sy); TP.drawPet(ctx, p.k, 0, -s * .42, s, petO); ctx.restore(); }
       else TP.drawPet(ctx, p.k, x, y, s, petO);
     }
+    // ---------- the story ----------
+    // actors walk along the first road: { k, foe, d, to, face, glad, hold, said, leave }. d is how far along, and may lie outside the board
+    let cast = [], gold = null;
+    function walk(dt) {
+      const P = g.paths[0], n = P.pts.length, step = mq.matches ? 99 : dt * 5.5;
+      for (const a of cast) {
+        const was = a.d; a.d += clamp(a.to - a.d, -step, step); a.going = a.d !== was && dt > 0;
+        const d = clamp(a.d, 0, P.len); let i = 1; while (i < n - 1 && P.at[i] < d) i++;
+        const ux = Math.cos(P.dir[i - 1]), uy = Math.sin(P.dir[i - 1]), on = a.d - P.at[i - 1];
+        a.x = P.pts[i - 1][0] + ux * on; a.y = P.pts[i - 1][1] + uy * on;
+        // whoever has arrived steps in far enough to be seen from crown to paw
+        const z = sizeOf(a), near = !a.leave && Math.abs(a.to - a.d) < .8 ? 1 : 0; a.in = clamp((a.in || 0) + clamp(near - (a.in || 0), -step, step), 0, 1);
+        a.x += (clamp(a.x, z * .5, W - z * .5) - a.x) * a.in; a.y += (clamp(a.y, z * (a.foe && TP.FOES[a.k].boss ? .84 : .62), H - z * .42) - a.y) * a.in;
+        if (a.going && Math.abs(ux) > .5) a.face = ux * (a.to > a.d ? 1 : -1) > 0 ? 1 : -1;
+      }
+      cast = cast.filter(a => !a.leave || a.d !== a.to);
+    }
+    const sizeOf = a => a.foe ? TP.FOES[a.k].boss ? 2.3 : 1.5 : 1.75;
+    function drawActor(a) {
+      const z = sizeOf(a) * s, u = T - a.said, hop = mq.matches ? 0 : a.going ? Math.abs(Math.sin(T * 9)) * z * .05 : u < .7 ? Math.abs(Math.sin(u * 9)) * (1 - u / .7) * z * .1 : 0, x = a.x * s, y = a.y * s - z * .12;
+      if (a.foe) TP.drawFoe(ctx, a.k, x, y - hop, z, { t: T * (a.going ? 1 : .6), dir: a.face < 0 ? Math.PI : 0, glad: a.glad });
+      else { ctx.fillStyle = 'rgba(74,43,41,.2)'; ctx.beginPath(); ctx.ellipse(x, y + z * .42, z * .34, z * .07, 0, 0, TAU); ctx.fill(); petO.t = T; petO.face = a.face; petO.atk = 0; petO.lv = 1; petO.v = ''; petO.sleepy = false; TP.drawPet(ctx, a.k, x, y - hop, z, petO); }
+      if (a.hold) { gold = gold || TP.goldPic(90); ctx.drawImage(gold, a.x < W / 2 ? x + z * .26 : x - z * .88, y - z * .62 - hop, z * .62, z * .62); }
+    }
     function petBadges(p) {
       const x = (p.c + .5) * s, y = (p.r + .5) * s;
       if (p.hl) { // heroes carry their level
@@ -565,7 +589,7 @@
       ctx.globalAlpha = 1;
     }
     const isFoe = e => e.hp !== undefined;
-    const depth = e => isFoe(e) ? e.y + (TP.FOES[e.k] && TP.FOES[e.k].air ? .6 : 0) : e.r + .5;
+    const depth = e => e.act ? e.y + .1 : isFoe(e) ? e.y + (TP.FOES[e.k] && TP.FOES[e.k].air ? .6 : 0) : e.r + .5;
     const byDepth = (a, b) => depth(a) - depth(b);
 
     // the ghost is one flat picture, so fading it does not show the layers inside the pet
@@ -633,8 +657,10 @@
       ents.length = 0;
       for (const p of g.pets) ents.push(p);
       for (const f of g.foes) ents.push(f);
+      if (cast.length) { walk(dt); for (const a of cast) ents.push(a); }
       ents.sort(byDepth);
       for (const e of ents) {
+        if (e.act) { drawActor(e); continue; }
         if (isFoe(e)) {
           foeO.t = T + e.id * .31; foeO.dir = e.dir; foeO.hit = e.hit; foeO.slow = e.slowT > 0; foeO.stun = e.stunT > 0;
           if (e.sneaky) ctx.globalAlpha = .36 + (mq.matches ? 0 : Math.sin(T * 3 + e.id) * .1);
@@ -698,11 +724,16 @@
       setGame(game) {
         if (press) end();
         g = game; placing = selected = hover = null; groundDirty = true; freeFor = null;
-        marks.length = texts.length = 0; anims.clear(); for (const p of parts) p.on = false;
+        marks.length = texts.length = 0; cast = []; anims.clear(); for (const p of parts) p.on = false;
         shake = washT = party = rain = 0; cur.c = 4; cur.r = 5; cur.on = false;
         if (g) resize();
       },
       draw, resize,
+      get cast() { return cast; },
+      get now() { return T; },
+      enter(a) { cast.push(Object.assign({ act: 1, x: -9, y: -9, face: a.foe ? 1 : -1, said: -9 }, a)); return cast[cast.length - 1]; },
+      exit() { for (const a of cast) { a.leave = true; a.hold = a.stays = false; a.to = a.home; } },
+      sizeOf,
       select(k) { placing = k || null; if (placing) selected = null; else if (press) end(); },
       dragFrom(k, e) { if (!g) return; placing = k; selected = null; hover = null; cur.on = false; begin(e, true); },
       get selected() { return selected; },
